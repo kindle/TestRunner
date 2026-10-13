@@ -379,6 +379,7 @@
     <Resource Include="Resources\TestMonitor_Pause.png" />
     <Resource Include="Resources\TestMonitor_Resume.png" />
     <Resource Include="Resources\TestMonitor_Stop.png" />
+    <Resource Include="Resources\TestRunner.png" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Resources\Case_State_Timeout.png" />

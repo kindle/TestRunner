@@ -7,13 +7,13 @@ using System.Text.RegularExpressions;
 namespace ccc.test
 {
     [TestClass]
-    public sealed class Test1
+    public sealed class Test_Smoke
     {
         [TestMethod]
         [Owner("Bailin")]
         [Priority(0)]
         [Description("Checks that the RIM, CCCCPD, and CHR processes are running.")]
-        public void RIM_CCC_CHR_Processes_Check()
+        public void SmokeTest_RIM_CCC_CHR_Processes_Check()
         {
             string[] requiredProcesses = { "RIM", "CCCCPD", "CHR" };
             string missingProcesses = string.Empty;
@@ -31,9 +31,9 @@ namespace ccc.test
 
         [TestMethod]
         [Owner("Bailin")]
-        [Priority(1)]
+        [Priority(0)]
         [Description("Checks today's CCCPD log for a successful CDSC calculation and bond scan.")]
-        public void Calculation_Log_Check()
+        public void SmokeTest_Calculation_Log_Check()
         {
             DateTime now = DateTime.Now;
 
@@ -69,9 +69,9 @@ namespace ccc.test
 
         [TestMethod]
         [Owner("Bailin")]
-        [Priority(1)]
+        [Priority(0)]
         [Description("Checks that the ADS ssl_sink route accepts TCP connections on port 14002.")]
-        public void ADS_Connection_Check()
+        public void SmokeTest_ADS_Connection_Check()
         {
             const string configPath = @"D:\CCC\Release\sslcom.cnf";
             const int port = 14002;
@@ -104,9 +104,9 @@ namespace ccc.test
 
         [TestMethod]
         [Owner("Bailin")]
-        [Priority(2)]
+        [Priority(0)]
         [Description("Checks that the CCC timer file exists and contains a timestamp within five minutes of the current time.")]
-        public void CDS_Timer_File_Check()
+        public void SmokeTest_CDS_Timer_File_Check()
         {
             const string timerPath = @"D:\CDS\DB\timer.txt";
 
@@ -133,9 +133,9 @@ namespace ccc.test
 
         [TestMethod]
         [Owner("Bailin")]
-        [Priority(2)]
+        [Priority(0)]
         [Description("Checks that today's CDS log exists and its file size is within the expected range.")]
-        public void CDS_Log_Check()
+        public void SmokeTest_CDS_Log_Check()
         {
             string logPath = Path.Combine(
                 @"D:\CDS\Log",

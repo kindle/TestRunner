@@ -14,6 +14,8 @@ namespace TestRunner.ViewModels
     using System.Diagnostics;
     using System.Linq;
     using System.Reflection;
+    using System.Text;
+    using System.Text.RegularExpressions;
     using System.Threading;
     using System.Windows.Data;
     using System.Windows.Media;
@@ -53,11 +55,13 @@ namespace TestRunner.ViewModels
 
         #region run settings
 
-        public static bool? AutoSendEmail = false;
+        public static bool? AutoSendEmail = true;
         public static int CurrentRerunTimes = 0;
         public static int AutoRerunTimes = 0;
 
-        public static string EmailSubject = "Test Report";
+        public static string EmailTo = string.Empty;
+        public static string EmailCc = string.Empty;
+        public static string EmailSubject = "[{0}]::TestRunner: Automation - Test Report";
         public static string EmailSignature = "Test Team";
 
         #endregion
@@ -101,6 +105,16 @@ namespace TestRunner.ViewModels
         /// Gets or sets server port
         /// </summary>
         public static string ServerPort { get; set; }
+
+        /// <summary>
+        /// Gets or sets SMTP host
+        /// </summary>
+        public static string SmtpHost { get; set; }
+
+        /// <summary>
+        /// Gets or sets SMTP port
+        /// </summary>
+        public static string SmtpPort { get; set; }
 
         /// <summary>
         /// Gets or sets source testsettings path
@@ -430,10 +444,17 @@ namespace TestRunner.ViewModels
                 }
             }
 
-            if (this.TestCasesModelScheduledICollectionView.Cast<TestCase>().Count(tc => !tc.RerunCompleted) == 0 && AutoSendEmail == true)
+            if (this.TestCasesModelScheduledICollectionView.Cast<TestCase>().Count(tc => !tc.RerunCompleted) == 0)
             {
-                // passed in the last
-                OfficeHelper.SendMail(this.TestCasesModelScheduledICollectionView, -1);
+                if (AutoSendEmail == true)
+                {
+                    // passed in the last
+                    OfficeHelper.SendMail(this.TestCasesModelScheduledICollectionView, -1);
+                }
+                else
+                {
+                    LoggerViewModel.Log("Automatic report email was not sent because it is disabled in the schedule settings.");
+                }
             }
         }
 
@@ -654,6 +675,18 @@ namespace TestRunner.ViewModels
                     LoggerViewModel.Log(string.Format("Throw an exception [TestCasesViewModel]: {0}.", ex.Message), Colors.Red);
                 }
             }
+
+            if (IsZeroScheduledTest)
+            {
+                if (AutoSendEmail == true)
+                {
+                    OfficeHelper.SendMail(this.TestCasesModelScheduledICollectionView, -1);
+                }
+                else
+                {
+                    LoggerViewModel.Log("Automatic report email was not sent because it is disabled in the schedule settings.");
+                }
+            }
         }
 
         internal bool IsZeroScheduledTest
@@ -722,7 +755,6 @@ namespace TestRunner.ViewModels
 
             tcs.State = TestCaseState.Running;
             ProcessStartInfo psi = new ProcessStartInfo();
-            psi.FileName = "dotnet";
 
             // set mstest working directory
             // move to create property exact a setting option for it in the future
@@ -738,20 +770,63 @@ namespace TestRunner.ViewModels
             string resultFile = System.IO.Path.Combine(
                 TestResultOutputFolder,
                 Environment.UserName + "_" + Environment.MachineName + " " + DateTime.Now.ToString("yyyy-MM-dd hh_mm_ss") + ".trx");
-            psi.Arguments = string.Format(
-                "test \"{0}\" --no-restore --filter \"FullyQualifiedName={1}\" --logger \"trx;LogFileName={2}\"",
-                localTestDllUrl,
-                tcs.ID,
-                resultFile);
+            string testApplicationPath = System.IO.Path.ChangeExtension(localTestDllUrl, ".exe");
+            if (!System.IO.File.Exists(testApplicationPath))
+            {
+                string assemblyName = AssemblyName.GetAssemblyName(localTestDllUrl).Name;
+                testApplicationPath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(localTestDllUrl), assemblyName + ".exe");
+            }
+
+            if (System.IO.File.Exists(testApplicationPath))
+            {
+                // Use the same test host as client runs; the ADS COM connection fails under VSTest.
+                string testName = tcs.ID.Substring(tcs.ID.LastIndexOf('.') + 1);
+                psi.FileName = testApplicationPath;
+                psi.Arguments = string.Format(
+                    "--filter \"Name={0}\" --report-trx --report-trx-filename \"{1}\" --results-directory \"{2}\"",
+                    testName,
+                    System.IO.Path.GetFileName(resultFile),
+                    TestResultOutputFolder);
+
+                if (System.IO.File.Exists(LocalTestSettingsUrl))
+                {
+                    psi.Arguments += " --settings \"" + LocalTestSettingsUrl + "\"";
+                }
+            }
+            else
+            {
+                psi.FileName = "dotnet";
+                psi.Arguments = string.Format(
+                    "test \"{0}\" --no-restore --filter \"FullyQualifiedName={1}\" --logger \"trx;LogFileName={2}\"",
+                    localTestDllUrl,
+                    tcs.ID,
+                    resultFile);
+            }
             
             psi.WindowStyle = ProcessWindowStyle.Hidden;
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
 
+            StringBuilder processOutput = new StringBuilder();
             Process myProcess = new Process();
             myProcess.EnableRaisingEvents = true;
+            myProcess.OutputDataReceived += (sender, e) => { if (e.Data != null) lock (processOutput) processOutput.AppendLine(e.Data); };
+            myProcess.ErrorDataReceived += (sender, e) => { if (e.Data != null) lock (processOutput) processOutput.AppendLine(e.Data); };
             myProcess.Exited += (sender, e) =>
             {
+                // Drain redirected output before resolving the TRX path reported by the executable.
+                myProcess.WaitForExit();
+                if (!System.IO.File.Exists(resultFile))
+                {
+                    Match match = Regex.Match(processOutput.ToString(), @"-\s*(.+\.trx)\s*$", RegexOptions.Multiline);
+                    if (match.Success && System.IO.File.Exists(match.Groups[1].Value.Trim()))
+                    {
+                        resultFile = match.Groups[1].Value.Trim();
+                    }
+                }
+
                 tcs.EndTime = DateTime.Now;
                 tcs.Duration = new DateTime(tcs.EndTime.Value.Subtract(tcs.StartTime.Value).Ticks);
                 tcs.ResultFile = resultFile;
@@ -759,7 +834,7 @@ namespace TestRunner.ViewModels
                 if (!System.IO.File.Exists(resultFile))
                 {
                     tcs.State = TestCaseState.Failed;
-                    tcs.ErrorMessage = "Result file not generated.";
+                    tcs.ErrorMessage = "Result file not generated. Test runner exit code: " + myProcess.ExitCode + ". Output: " + processOutput.ToString().Trim();
                 }
                 else
                 {
@@ -821,8 +896,10 @@ namespace TestRunner.ViewModels
             };
 
             myProcess.StartInfo = psi;
-            myProcess.Start();
             tcs.StartTime = DateTime.Now;
+            myProcess.Start();
+            myProcess.BeginOutputReadLine();
+            myProcess.BeginErrorReadLine();
         }
 
         /// <summary>

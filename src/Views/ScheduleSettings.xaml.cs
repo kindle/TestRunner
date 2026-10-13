@@ -23,10 +23,23 @@ namespace TestRunner.Views
         {
             InitializeComponent();
 
-            this.EmailTo.Text = OfficeHelper.GetLocalAccount();
-            this.EmailCc.Text = OfficeHelper.GetLocalAccount();
-            this.EmailSubject.Text = "[{0}]::TestRunner: Automation - Test Report";
-            this.EmailSignature.Text = "Test Team";
+            SettingsHelper.LoadRunSettings();
+            this.AutoSendEmail.IsChecked = TestCasesViewModel.AutoSendEmail;
+            string rerunSelection = TestCasesViewModel.AutoRerunTimes == 0
+                ? "No"
+                : TestCasesViewModel.AutoRerunTimes.ToString();
+            foreach (ComboBoxItem item in this.AutoRerun.Items)
+            {
+                if (item.Content.ToString() == rerunSelection)
+                {
+                    item.IsSelected = true;
+                    break;
+                }
+            }
+            this.EmailTo.Text = TestCasesViewModel.EmailTo;
+            this.EmailCc.Text = TestCasesViewModel.EmailCc;
+            this.EmailSubject.Text = TestCasesViewModel.EmailSubject;
+            this.EmailSignature.Text = TestCasesViewModel.EmailSignature;
         }
 
         /// <summary>
@@ -41,6 +54,8 @@ namespace TestRunner.Views
         private void RunButtonClick(object sender, RoutedEventArgs e)
         {
             TestCasesViewModel.AutoSendEmail = this.AutoSendEmail.IsChecked;
+            TestCasesViewModel.EmailTo = this.EmailTo.Text;
+            TestCasesViewModel.EmailCc = this.EmailCc.Text;
             TestCasesViewModel.EmailSubject = this.EmailSubject.Text;
             TestCasesViewModel.EmailSignature = this.EmailSignature.Text;
 
@@ -53,6 +68,8 @@ namespace TestRunner.Views
             {
                 TestCasesViewModel.AutoRerunTimes = int.Parse(selectedValue.ToString());
             }
+
+            SettingsHelper.SaveRunSettings();
 
             DialogResult = true;
             this.Close();

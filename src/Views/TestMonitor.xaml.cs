@@ -64,6 +64,15 @@ namespace TestRunner.Views
             this.RaiseViewTestResultsDetailsForTestMonitorEvent();
         }
 
+        private void TestPassListMouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (ItemsControl.ContainerFromElement(testPassList, e.OriginalSource as DependencyObject) is ListViewItem &&
+                testPassList.SelectedItem != null)
+            {
+                this.RaiseViewTestResultsDetailsForTestMonitorEvent();
+            }
+        }
+
         private void ResumeClick(object sender, RoutedEventArgs e)
         {
             MessageBox.Show("Resume");

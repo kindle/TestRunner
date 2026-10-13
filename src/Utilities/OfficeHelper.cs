@@ -159,8 +159,11 @@ namespace TestRunner.Utilities
         /// <param name="info"></param>
         internal static void SendMail(ICollectionView view, long totalTicks)
         {
+            //LoggerViewModel.Log("sending email...");
             char[] splitCh = { '\\' };
             var mailFrom = "evai.sit@refinitiv.com";
+            //"evai.sit@thomsonreuters.com";
+            //"evai.sit@refinitiv.com";
             var mailCc = "bailin.wei@lseg.com";
             string[] temp = WindowsIdentity.GetCurrent().Name.Split(splitCh, StringSplitOptions.RemoveEmptyEntries);
             if (temp.Length == 2)
@@ -182,8 +185,10 @@ namespace TestRunner.Utilities
             var info = new MailInfo();
             // TODO: change to multi styles
             info.MailContent = GetTestResultMailGreen(view, totalTicks);
-            info.MailTo = "bailin.wei@lseg.com";//mailTo;
-            info.MailFrom = "evai.sit@lseg.com"; 
+            info.MailTo = TestCasesViewModel.EmailTo;
+            info.MailFrom = "evai.sit@refinitiv.com";
+            //"evai.sit@thomsonreuters.com";
+            //"evai.sit@lseg.com"; 
             info.MailCC = mailCc;
             var countTotal = view.Cast<TestCase>().Count();
             var countPassed = view.Cast<TestCase>().Count(tc => tc.State == TestCaseState.Passed);
@@ -198,7 +203,10 @@ namespace TestRunner.Utilities
             var myMail = new MailMessage();
             myMail.From = new MailAddress(info.MailFrom);
             myMail.To.Add(info.MailTo);
-            //myMail.CC.Add(info.MailCC);
+            if (!string.IsNullOrWhiteSpace(info.MailCC))
+            {
+                myMail.CC.Add(info.MailCC);
+            }
             //myMail.Bcc.Add("bailin.wei@lseg.com");
             myMail.Subject = info.Subject;
             myMail.SubjectEncoding = Encoding.UTF8;
@@ -217,15 +225,21 @@ namespace TestRunner.Utilities
 
             //var sender = new SmtpClient("smtphost", 25);
             //var sender = new SmtpClient("tfusnjpscsmtp1.tfn.com", 25);
-            var sender = new SmtpClient("smtp.corp.internal", 25);
             //todo:check mail sender logic of vah
-            sender.UseDefaultCredentials = true;
-            //sender.Credentials = new NetworkCredential("test@gmail.com", "test");
-            //sender.DeliveryMethod = SmtpDeliveryMethod.Network;
-            sender.EnableSsl = true;
 
             try
             {
+                //LoggerViewModel.Log(string.Format(
+                //    "Attempting to send report to {0} via SMTP server {1}:{2}.",
+                //    info.MailTo,
+                //    TestCasesViewModel.SmtpHost,
+                //    TestCasesViewModel.SmtpPort));
+
+                var sender = new SmtpClient(TestCasesViewModel.SmtpHost, int.Parse(TestCasesViewModel.SmtpPort));
+                sender.UseDefaultCredentials = true;
+                //sender.Credentials = new NetworkCredential("test@gmail.com", "test");
+                //sender.DeliveryMethod = SmtpDeliveryMethod.Network;
+                sender.EnableSsl = false;
                 sender.Send(myMail);
                 LoggerViewModel.Log(string.Format("Sent a report to {0}", info.MailTo));
             }
@@ -234,8 +248,8 @@ namespace TestRunner.Utilities
                 var innerMessage = e.InnerException == null ? string.Empty : string.Format(" Inner exception: {0}", e.InnerException.Message);
                 LoggerViewModel.Log(string.Format(
                     "Fail to send the report using SMTP server {0}:{1} from {2} to {3}: {4}.{5}",
-                    sender.Host,
-                    sender.Port,
+                    TestCasesViewModel.SmtpHost,
+                    TestCasesViewModel.SmtpPort,
                     info.MailFrom,
                     info.MailTo,
                     e.Message,

@@ -12,21 +12,35 @@ EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
+		Debug|x86 = Debug|x86
 		Release|Any CPU = Release|Any CPU
+		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{9E44CE1F-F6EC-4D2E-87B5-E9409C6A6E05}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{9E44CE1F-F6EC-4D2E-87B5-E9409C6A6E05}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9E44CE1F-F6EC-4D2E-87B5-E9409C6A6E05}.Debug|x86.ActiveCfg = Debug|x86
+		{9E44CE1F-F6EC-4D2E-87B5-E9409C6A6E05}.Debug|x86.Build.0 = Debug|x86
 		{9E44CE1F-F6EC-4D2E-87B5-E9409C6A6E05}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{9E44CE1F-F6EC-4D2E-87B5-E9409C6A6E05}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9E44CE1F-F6EC-4D2E-87B5-E9409C6A6E05}.Release|x86.ActiveCfg = Release|x86
+		{9E44CE1F-F6EC-4D2E-87B5-E9409C6A6E05}.Release|x86.Build.0 = Release|x86
 		{95D1CCCD-21D0-4138-852E-BCE0CB299BD3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{95D1CCCD-21D0-4138-852E-BCE0CB299BD3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{95D1CCCD-21D0-4138-852E-BCE0CB299BD3}.Debug|x86.ActiveCfg = Debug|x86
+		{95D1CCCD-21D0-4138-852E-BCE0CB299BD3}.Debug|x86.Build.0 = Debug|x86
 		{95D1CCCD-21D0-4138-852E-BCE0CB299BD3}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{95D1CCCD-21D0-4138-852E-BCE0CB299BD3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{95D1CCCD-21D0-4138-852E-BCE0CB299BD3}.Release|x86.ActiveCfg = Release|x86
+		{95D1CCCD-21D0-4138-852E-BCE0CB299BD3}.Release|x86.Build.0 = Release|x86
 		{FF5C14D8-1F98-77A9-55CA-500DB81D61C4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{FF5C14D8-1F98-77A9-55CA-500DB81D61C4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FF5C14D8-1F98-77A9-55CA-500DB81D61C4}.Debug|x86.ActiveCfg = Debug|x86
+		{FF5C14D8-1F98-77A9-55CA-500DB81D61C4}.Debug|x86.Build.0 = Debug|x86
 		{FF5C14D8-1F98-77A9-55CA-500DB81D61C4}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{FF5C14D8-1F98-77A9-55CA-500DB81D61C4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FF5C14D8-1F98-77A9-55CA-500DB81D61C4}.Release|x86.ActiveCfg = Release|x86
+		{FF5C14D8-1F98-77A9-55CA-500DB81D61C4}.Release|x86.Build.0 = Release|x86
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

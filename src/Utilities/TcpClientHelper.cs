@@ -16,9 +16,11 @@ namespace TestRunner.Utilities
     using System.Text;
     using System.Text.RegularExpressions;
     using System.Threading;
+    using System.Windows;
     using System.Windows.Media;
     
     using TestRunner.ViewModels;
+    using TestRunner.Views;
 
     /// <summary>
     /// Tcp client helper class
@@ -291,6 +293,16 @@ namespace TestRunner.Utilities
 
         private void RunTestCase(string id)
         {
+            string localTestDllUrl = TestCasesViewModel.LocalTestDllUrl;
+            Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                MainWindow mainWindow = Application.Current.MainWindow as MainWindow;
+                if (mainWindow != null)
+                {
+                    mainWindow.AddRecentTestBitPath(localTestDllUrl);
+                }
+            }));
+
             ProcessStartInfo psi = new ProcessStartInfo();
 
             // set mstest working directory

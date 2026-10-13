@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:TestRunner.Views"
         Title="Settings" 
-        Height="500" 
+        Height="290" 
         Width="800"
         WindowStartupLocation="CenterScreen"
         ResizeMode="NoResize"
@@ -26,13 +26,15 @@
     </Window.InputBindings>
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition></RowDefinition>
-            <RowDefinition Height="180"></RowDefinition>
+            <!-- <RowDefinition></RowDefinition> -->
+            <RowDefinition Height="220"></RowDefinition>
             <RowDefinition Height="35"></RowDefinition>
         </Grid.RowDefinitions>
-        <Grid Grid.Row="0" Background="#BCC7D8"></Grid>
-        <Grid Grid.Row="1" Background="#BCC7D8" ShowGridLines="False">
+        <!-- <Grid Grid.Row="0" Background="#BCC7D8"></Grid> -->
+        <Grid Grid.Row="0" Background="#BCC7D8" ShowGridLines="False">
             <Grid.RowDefinitions>
+                <RowDefinition></RowDefinition>
+                <RowDefinition></RowDefinition>
                 <RowDefinition></RowDefinition>
                 <RowDefinition></RowDefinition>
                 <RowDefinition></RowDefinition>
@@ -58,10 +60,14 @@
             <TextBox Grid.Row="3" Grid.Column="1" Height="20" x:Name="serverIPAddress" Margin="3"></TextBox>
             <TextBlock Grid.Row="4" Grid.Column="0" Margin="10,3,3,3" VerticalAlignment="Center">Server Port:</TextBlock>
             <TextBox Grid.Row="4" Grid.Column="1" Height="20" x:Name="serverPort" Margin="3">14623</TextBox>
-            <TextBlock Grid.Row="5" Grid.Column="0" Margin="10,3,3,3" VerticalAlignment="Center">TestSettings file:</TextBlock>
-            <v:FileInputBox Grid.Row="5" Grid.Column="1" x:Name="testSettings" Height="20" Margin="3" Filter="TestSettings File|*.testsettings"></v:FileInputBox>
+            <TextBlock Grid.Row="5" Grid.Column="0" Margin="10,3,3,3" VerticalAlignment="Center">SMTP Host:</TextBlock>
+            <TextBox Grid.Row="5" Grid.Column="1" Height="20" x:Name="smtpHost" Margin="3"></TextBox>
+            <TextBlock Grid.Row="6" Grid.Column="0" Margin="10,3,3,3" VerticalAlignment="Center">SMTP Port:</TextBlock>
+            <TextBox Grid.Row="6" Grid.Column="1" Height="20" x:Name="smtpPort" Margin="3"></TextBox>
+            <TextBlock Grid.Row="7" Grid.Column="0" Margin="10,3,3,3" VerticalAlignment="Center">TestSettings file:</TextBlock>
+            <v:FileInputBox Grid.Row="7" Grid.Column="1" x:Name="testSettings" Height="20" Margin="3" Filter="TestSettings File|*.testsettings"></v:FileInputBox>
         </Grid>
-        <Grid Grid.Row="2" Background="#475B7e" ShowGridLines="False">
+        <Grid Grid.Row="1" Background="#475B7e" ShowGridLines="False">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="6*"></ColumnDefinition>
                 <ColumnDefinition Width="*"></ColumnDefinition>

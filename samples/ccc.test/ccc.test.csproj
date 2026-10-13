@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
@@ -14,6 +14,7 @@
       For more information, visit https://learn.microsoft.com/dotnet/core/testing/unit-testing-platform-integration-dotnet-test#show-failure-per-test
       -->
     <TestingPlatformShowTestsFailure>true</TestingPlatformShowTestsFailure>
+    <Platforms>AnyCPU;x86</Platforms>
   </PropertyGroup>
 
   <ItemGroup>
@@ -24,11 +25,43 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="BagClass.cs;ChainClass.cs;PageClass.cs" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+	<Reference Include="System.Windows.Forms" />
+	<COMReference Include="SSLConfig">
+		<Guid>{2A270114-AD14-41C8-A54D-A46F2C2974C7}</Guid>
+		<VersionMajor>1</VersionMajor>
+		<VersionMinor>2</VersionMinor>
+		<Lcid>0</Lcid>
+		<WrapperTool>tlbimp</WrapperTool>
+		<Isolated>False</Isolated>
+	</COMReference>
+	<COMReference Include="SSLPage">
+		<Guid>{DE079A0A-D8E2-11D3-9C37-0008C7BF346A}</Guid>
+		<VersionMajor>1</VersionMajor>
+		<VersionMinor>1</VersionMinor>
+		<Lcid>0</Lcid>
+		<WrapperTool>tlbimp</WrapperTool>
+		<Isolated>False</Isolated>
+	</COMReference>
+	<COMReference Include="SSLRecord">
+		<Guid>{BF247558-C7FA-4646-9C69-28E1601F1410}</Guid>
+		<VersionMajor>1</VersionMajor>
+		<VersionMinor>1</VersionMinor>
+		<Lcid>0</Lcid>
+		<WrapperTool>tlbimp</WrapperTool>
+		<Isolated>False</Isolated>
+	</COMReference>
   </ItemGroup>
 
   <Target Name="CreateTestRunnerAssembly" AfterTargets="Build">
     <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(TargetDir)ccc.test.dll" />
+    <ItemGroup>
+      <SslConfigFiles Include="$(MSBuildProjectDirectory)\asssets\*.cnf" />
+      <SslCOMFiles Include="$(MSBuildProjectDirectory)\asssets\*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(SslConfigFiles)" DestinationFolder="$(TargetDir)" />
+    <Copy SourceFiles="@(SslCOMFiles)" DestinationFolder="$(TargetDir)" />
   </Target>
 
 </Project>

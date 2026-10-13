@@ -5,6 +5,7 @@
 //-------------------------------------------------------------------------------------------------
 
 using System;
+using System.Collections.Generic;
 
 namespace TestRunner.Utilities
 {
@@ -24,8 +25,107 @@ namespace TestRunner.Utilities
         /// Isolated file name for settings
         /// </summary>
         private const string IsolatedFileNameForSettings = "FooStudioSettings";
+        private const string IsolatedFileNameForRunSettings = "FooStudioRunSettings";
+        private const string IsolatedFileNameForRecentTestBits = "FooStudioRecentTestBits";
 
         public const string DefaultServerPort = "14623";
+        public const string DefaultSmtpHost = "corprelay.int.refinitiv.com";
+        public const string DefaultSmtpPort = "25";
+
+        public static void LoadRunSettings()
+        {
+            using (IsolatedStorageFile isf = IsolatedStorageFile.GetUserStoreForDomain())
+            {
+                if (!isf.FileExists(IsolatedFileNameForRunSettings))
+                {
+                    TestCasesViewModel.AutoSendEmail = true;
+                    TestCasesViewModel.AutoRerunTimes = 0;
+                    TestCasesViewModel.EmailTo = OfficeHelper.GetLocalAccount();
+                    TestCasesViewModel.EmailCc = OfficeHelper.GetLocalAccount();
+                    TestCasesViewModel.EmailSubject = "[{0}]::TestRunner: Automation - Test Report";
+                    TestCasesViewModel.EmailSignature = "Real-time Application(RTA) Team";
+                    return;
+                }
+
+                using (IsolatedStorageFileStream rawStream = isf.OpenFile(IsolatedFileNameForRunSettings, FileMode.Open))
+                using (var reader = new StreamReader(rawStream))
+                {
+                    bool autoSendEmail;
+                    int autoRerunTimes;
+                    string savedAutoSendEmail = reader.ReadLine();
+                    string savedAutoRerunTimes = reader.ReadLine();
+                    TestCasesViewModel.AutoSendEmail = bool.TryParse(savedAutoSendEmail, out autoSendEmail) ? autoSendEmail : true;
+                    TestCasesViewModel.AutoRerunTimes = int.TryParse(savedAutoRerunTimes, out autoRerunTimes) ? autoRerunTimes : 0;
+                    TestCasesViewModel.EmailTo = reader.ReadLine() ?? OfficeHelper.GetLocalAccount();
+                    TestCasesViewModel.EmailCc = reader.ReadLine() ?? OfficeHelper.GetLocalAccount();
+                    TestCasesViewModel.EmailSubject = reader.ReadLine() ?? "[{0}]::TestRunner: Automation - Test Report";
+                    TestCasesViewModel.EmailSignature = reader.ReadLine() ?? "Real-time Application(RTA) Team";
+                }
+            }
+        }
+
+        public static void SaveRunSettings()
+        {
+            using (IsolatedStorageFile isf = IsolatedStorageFile.GetUserStoreForDomain())
+            using (IsolatedStorageFileStream rawStream = isf.CreateFile(IsolatedFileNameForRunSettings))
+            using (var writer = new StreamWriter(rawStream))
+            {
+                writer.WriteLine(TestCasesViewModel.AutoSendEmail);
+                writer.WriteLine(TestCasesViewModel.AutoRerunTimes);
+                writer.WriteLine(TestCasesViewModel.EmailTo);
+                writer.WriteLine(TestCasesViewModel.EmailCc);
+                writer.WriteLine(TestCasesViewModel.EmailSubject);
+                writer.WriteLine(TestCasesViewModel.EmailSignature);
+            }
+        }
+
+        public static List<string> LoadRecentTestBitPaths()
+        {
+            var paths = new List<string>();
+            using (IsolatedStorageFile isf = IsolatedStorageFile.GetUserStoreForDomain())
+            {
+                if (!isf.FileExists(IsolatedFileNameForRecentTestBits))
+                {
+                    return paths;
+                }
+
+                using (IsolatedStorageFileStream rawStream = isf.OpenFile(IsolatedFileNameForRecentTestBits, FileMode.Open))
+                using (var reader = new StreamReader(rawStream))
+                {
+                    string encodedPath;
+                    while ((encodedPath = reader.ReadLine()) != null)
+                    {
+                        try
+                        {
+                            string path = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(encodedPath));
+                            if (!string.IsNullOrWhiteSpace(path))
+                            {
+                                paths.Add(path);
+                            }
+                        }
+                        catch (FormatException)
+                        {
+                            // Ignore invalid entries and keep the remaining recent paths.
+                        }
+                    }
+                }
+            }
+
+            return paths;
+        }
+
+        public static void SaveRecentTestBitPaths(IEnumerable<string> paths)
+        {
+            using (IsolatedStorageFile isf = IsolatedStorageFile.GetUserStoreForDomain())
+            using (IsolatedStorageFileStream rawStream = isf.CreateFile(IsolatedFileNameForRecentTestBits))
+            using (var writer = new StreamWriter(rawStream))
+            {
+                foreach (string path in paths)
+                {
+                    writer.WriteLine(Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(path)));
+                }
+            }
+        }
 
         /// <summary>
         /// Save settings
@@ -34,8 +134,10 @@ namespace TestRunner.Utilities
         /// <param name="testResultOutputPath">Test result output path</param>
         /// <param name="serverIP">Server IP</param>
         /// <param name="serverPort">Server port</param>
-        /// /// <param name="testSettings">TestSettings file path</param>
-        public static void SaveSettings(string testBitPath, string testResultOutputPath, string serverIP, string serverPort, string testSettings)
+        /// <param name="smtpHost">SMTP host</param>
+        /// <param name="smtpPort">SMTP port</param>
+        /// <param name="testSettings">TestSettings file path</param>
+        public static void SaveSettings(string testBitPath, string testResultOutputPath, string serverIP, string serverPort, string smtpHost, string smtpPort, string testSettings)
         {
             using (IsolatedStorageFile isf = IsolatedStorageFile.GetUserStoreForDomain())
             {
@@ -47,6 +149,8 @@ namespace TestRunner.Utilities
                     writer.WriteLine(serverIP);
                     writer.WriteLine(serverPort);
                     writer.WriteLine(testSettings);
+                    writer.WriteLine(smtpHost);
+                    writer.WriteLine(smtpPort);
                     writer.Close();
                 }
             }
@@ -79,13 +183,17 @@ namespace TestRunner.Utilities
                         string savedServerPort = reader.ReadLine();
                         TestCasesViewModel.ServerPort = string.IsNullOrWhiteSpace(savedServerPort) ? DefaultServerPort : savedServerPort;
                         TestCasesViewModel.SourceTestSettingsUrl = reader.ReadLine();
+                        string savedSmtpHost = reader.ReadLine();
+                        TestCasesViewModel.SmtpHost = string.IsNullOrWhiteSpace(savedSmtpHost) ? DefaultSmtpHost : savedSmtpHost;
+                        string savedSmtpPort = reader.ReadLine();
+                        TestCasesViewModel.SmtpPort = string.IsNullOrWhiteSpace(savedSmtpPort) ? DefaultSmtpPort : savedSmtpPort;
                         reader.Close();
                     }
                 }
                 else
                 {
                     // default values
-                    SaveSettings(GetDefaultTestBitsFolder(), GetDefaultTestResultFolder(), "", DefaultServerPort, "");
+                    SaveSettings(GetDefaultTestBitsFolder(), GetDefaultTestResultFolder(), "", DefaultServerPort, DefaultSmtpHost, DefaultSmtpPort, "");
                     LoadSettings();
                 }
             }

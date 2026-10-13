@@ -1,0 +1,5 @@
+# RTA61B - CCCTEST
+*ipcRoute: ssl_sink 10.53.145.159
+*UserName: RTA_CCC_TEST
+*FeedName: ELEKTRON_DD
+*ipcConnectionTimeout: 10

@@ -5,21 +5,27 @@
 //-------------------------------------------------------------------------------------------------
 
 using System;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
 using System.Windows.Media.Imaging;
 
 namespace TestRunner.Views
 {
     using System.Windows;
     using System.Windows.Controls;
+    using System.Windows.Documents;
 
     using Microsoft.Win32;
 
+    using TestRunner.Utilities;
     using TestRunner.ViewModels;
 
     /// <summary>
     /// Interaction logic for StartPage.xaml
     /// </summary>
-    public partial class StartPage : UserControl
+    public partial class StartPage : UserControl, INotifyPropertyChanged
     {
         /// <summary>
         /// Register routed event for load tests
@@ -71,9 +77,59 @@ namespace TestRunner.Views
         /// </summary>
         public StartPage()
         {
+            this.RecentTestBits = new ObservableCollection<RecentTestBit>(
+                SettingsHelper.LoadRecentTestBitPaths()
+                    .Select(path => new RecentTestBit(Path.GetFileName(path), path))
+                    .Take(5));
+
             this.InitializeComponent();
             var r = new Random();
             this.TopRightImage.Source = new BitmapImage(new Uri(string.Format("/Resources/StartPageTopRight{0}.png", r.Next(0, 4)), UriKind.Relative));
+        }
+
+        public ObservableCollection<RecentTestBit> RecentTestBits { get; private set; }
+
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        public Visibility RecentSectionVisibility
+        {
+            get { return this.RecentTestBits != null && this.RecentTestBits.Count > 0 ? Visibility.Visible : Visibility.Collapsed; }
+        }
+
+        public Visibility MoreRecentProjectsVisibility
+        {
+            get { return this.RecentTestBits != null && this.RecentTestBits.Count >= 5 ? Visibility.Visible : Visibility.Collapsed; }
+        }
+
+        public void AddRecentTestBit(string path)
+        {
+            string fullPath = Path.GetFullPath(path);
+            RecentTestBit existing = this.RecentTestBits.FirstOrDefault(
+                item => string.Equals(item.Path, fullPath, StringComparison.OrdinalIgnoreCase));
+            if (existing != null)
+            {
+                this.RecentTestBits.Remove(existing);
+            }
+
+            this.RecentTestBits.Insert(0, new RecentTestBit(Path.GetFileName(fullPath), fullPath));
+            while (this.RecentTestBits.Count > 5)
+            {
+                this.RecentTestBits.RemoveAt(this.RecentTestBits.Count - 1);
+            }
+
+            SettingsHelper.SaveRecentTestBitPaths(this.RecentTestBits.Select(item => item.Path));
+            this.RecentTestBitsList.Items.Refresh();
+            this.OnPropertyChanged("RecentSectionVisibility");
+            this.OnPropertyChanged("MoreRecentProjectsVisibility");
+        }
+
+        private void OnPropertyChanged(string propertyName)
+        {
+            PropertyChangedEventHandler handler = this.PropertyChanged;
+            if (handler != null)
+            {
+                handler(this, new PropertyChangedEventArgs(propertyName));
+            }
         }
 
         /// <summary>
@@ -178,9 +234,34 @@ namespace TestRunner.Views
 
             if (d.ShowDialog() == true)
             {
-                TestCasesViewModel.SourceTestDllUrl = d.FileName;
-                this.RaiseLoadTestsEvent();
+                this.LoadTestBits(d.FileName);
             }
+        }
+
+        private void RecentTestBitClick(object sender, RoutedEventArgs e)
+        {
+            RecentTestBit recentTestBit = (sender as Hyperlink)?.DataContext as RecentTestBit;
+            if (recentTestBit != null)
+            {
+                this.LoadTestBits(recentTestBit.Path);
+            }
+        }
+
+        private void LoadTestBits(string path)
+        {
+            if (!File.Exists(path))
+            {
+                MessageBox.Show(
+                    string.Format("The test bits file could not be found:\n{0}", path),
+                    "Test Bits Not Found",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            TestCasesViewModel.SourceTestDllUrl = path;
+            this.AddRecentTestBit(path);
+            this.RaiseLoadTestsEvent();
         }
 
         /// <summary>
@@ -229,5 +310,18 @@ namespace TestRunner.Views
                 this.RaiseOpenTrxEvent();
             }
         }
+    }
+
+    public class RecentTestBit
+    {
+        public RecentTestBit(string name, string path)
+        {
+            this.Name = name;
+            this.Path = path;
+        }
+
+        public string Name { get; private set; }
+
+        public string Path { get; private set; }
     }
 }

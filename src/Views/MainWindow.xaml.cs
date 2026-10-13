@@ -32,6 +32,8 @@ namespace TestRunner.Views
         /// </summary>
         private Visibility clientVisibility;
 
+        private StartPage startPage;
+
         /// <summary>
         /// Gets or sets Client Explorer tab visibility
         /// </summary>
@@ -85,6 +87,7 @@ namespace TestRunner.Views
             this.logger.ItemContainerGenerator.ItemsChanged += ItemContainerGenerator_ItemsChanged;
 
             SettingsHelper.LoadSettings();
+            SettingsHelper.LoadRunSettings();
 
             this.TestCaseName.ToolTip =
 @"Use keywords to filter test cases, examples: 
@@ -127,6 +130,26 @@ namespace TestRunner.Views
         public void OpenProjectForUserControl(object sender, RoutedEventArgs e)
         {
             this.OpenProject();
+        }
+
+        public void AddRecentTestBitPath(string path)
+        {
+            Action addRecentTestBit = () =>
+            {
+                if (this.startPage != null)
+                {
+                    this.startPage.AddRecentTestBit(path);
+                }
+            };
+
+            if (this.Dispatcher.CheckAccess())
+            {
+                addRecentTestBit();
+            }
+            else
+            {
+                this.Dispatcher.Invoke(addRecentTestBit);
+            }
         }
 
         /// <summary>
@@ -327,18 +350,18 @@ namespace TestRunner.Views
         {
             if (!TestWindowsViewModel.MonitorWindowState.StartPage)
             {
-                var sp = new StartPage();
-                sp.NewProject += this.NewProjectForUserControl;
-                sp.OpenProject += this.OpenProjectForUserControl;
-                sp.CreateServer += this.CreateServer;
-                sp.LoadTests += this.LoadTestsForUserControl;
-                sp.OpenTrx += this.LoadTrxForUserControl;
-                this.AddMonitorWindow("Start Page", sp);
+                this.startPage = new StartPage();
+                this.startPage.NewProject += this.NewProjectForUserControl;
+                this.startPage.OpenProject += this.OpenProjectForUserControl;
+                this.startPage.CreateServer += this.CreateServer;
+                this.startPage.LoadTests += this.LoadTestsForUserControl;
+                this.startPage.OpenTrx += this.LoadTrxForUserControl;
+                this.AddMonitorWindow("Welcome", this.startPage);
 
                 TestWindowsViewModel.MonitorWindowState.StartPage = true;
             }
              
-            this.SelectedTabItem("Start Page");
+            this.SelectedTabItem("Welcome");
         }
 
         /// <summary>
@@ -537,7 +560,7 @@ namespace TestRunner.Views
                 {
                     switch (tabItem.Header.ToString())
                     {
-                        case "Start Page":
+                        case "Welcome":
                             TestWindowsViewModel.MonitorWindowState.StartPage = false;
                             break;
                         case "Test Monitor":
@@ -1042,6 +1065,11 @@ namespace TestRunner.Views
 
         void ItemContainerGenerator_ItemsChanged(object sender, System.Windows.Controls.Primitives.ItemsChangedEventArgs e)
         {
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add)
+            {
+                this.ShowOutput();
+            }
+
             loggerWrapper.ScrollToBottom();
         }
 

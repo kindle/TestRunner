@@ -25,6 +25,8 @@ namespace TestRunner.Views
             this.localIPAddress.Content = SettingsHelper.GetLocalIPAddress().ToString();
             this.serverIPAddress.Text = TestCasesViewModel.ServerIPAddress;
             this.serverPort.Text = TestCasesViewModel.ServerPort;
+            this.smtpHost.Text = TestCasesViewModel.SmtpHost;
+            this.smtpPort.Text = TestCasesViewModel.SmtpPort;
             this.testSettings.FileName = TestCasesViewModel.SourceTestSettingsUrl;
         }
 
@@ -38,6 +40,8 @@ namespace TestRunner.Views
                 this.testResultOutputFolder.theTextBox.Text,
                 this.serverIPAddress.Text,
                 this.serverPort.Text,
+                this.smtpHost.Text,
+                this.smtpPort.Text,
                 this.testSettings.FileName
                 );
 

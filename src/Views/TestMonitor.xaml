@@ -37,7 +37,7 @@
             </Button>
             <Button Click="SendMail">Send Mail</Button>
         </StackPanel>
-        <ListView x:Name="testPassList" Grid.Row="1" ItemsSource="{Binding TestCasesModelScheduledICollectionView}">
+        <ListView x:Name="testPassList" Grid.Row="1" ItemsSource="{Binding TestCasesModelScheduledICollectionView}" MouseDoubleClick="TestPassListMouseDoubleClick">
             <ListView.View>
                 <GridView>
                     <GridViewColumn>
