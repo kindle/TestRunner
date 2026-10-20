@@ -29,9 +29,9 @@ namespace TestRunner.ViewModels
     internal class TestCasesViewModel
     {
         /// <summary>
-        /// Test assembly
+        /// Metadata from the most recently loaded test assembly
         /// </summary>
-        private Assembly testAssembly;
+        private List<DiscoveredTestMember> testMembers;
 
         /// <summary>
         /// Tcp server helper
@@ -63,6 +63,10 @@ namespace TestRunner.ViewModels
         public static string EmailCc = string.Empty;
         public static string EmailSubject = "[{0}]::TestRunner: Automation - Test Report";
         public static string EmailSignature = "Test Team";
+
+        internal event Action LocalRunCompleted;
+
+        internal bool IsCommandLineRun { get; set; }
 
         #endregion
 
@@ -441,6 +445,7 @@ namespace TestRunner.ViewModels
 
                     this.ResetNotPassedTests();
                     this.RunTestPass();
+                    return;
                 }
             }
 
@@ -454,6 +459,12 @@ namespace TestRunner.ViewModels
                 else
                 {
                     LoggerViewModel.Log("Automatic report email was not sent because it is disabled in the schedule settings.");
+                }
+
+                Action completed = this.LocalRunCompleted;
+                if (completed != null)
+                {
+                    completed();
                 }
             }
         }
@@ -694,9 +705,12 @@ namespace TestRunner.ViewModels
             get
             {
                 return this.TestCasesModelICollectionView.Cast<TestCase>().Count(tc =>
-                    tc.State != TestCaseState.NotSet &&
-                    tc.State != TestCaseState.Passed &&
-                    tc.RerunTimes <= AutoRerunTimes) == 0;
+                    tc.State == TestCaseState.Pending ||
+                    tc.State == TestCaseState.Running ||
+                    ((tc.State == TestCaseState.Failed ||
+                      tc.State == TestCaseState.Inconclusive ||
+                      tc.State == TestCaseState.Timeout) &&
+                     tc.RerunTimes < AutoRerunTimes)) == 0;
 
                 //return this.TestCasesModelICollectionView.Cast<TestCase>().Count(tc => tc.State == TestCaseState.Pending) == 0;
                 //foreach (TestCase t in this.TestCasesModelICollectionView)
@@ -812,8 +826,22 @@ namespace TestRunner.ViewModels
             StringBuilder processOutput = new StringBuilder();
             Process myProcess = new Process();
             myProcess.EnableRaisingEvents = true;
-            myProcess.OutputDataReceived += (sender, e) => { if (e.Data != null) lock (processOutput) processOutput.AppendLine(e.Data); };
-            myProcess.ErrorDataReceived += (sender, e) => { if (e.Data != null) lock (processOutput) processOutput.AppendLine(e.Data); };
+            myProcess.OutputDataReceived += (sender, e) =>
+            {
+                if (e.Data != null)
+                {
+                    lock (processOutput) processOutput.AppendLine(e.Data);
+                    if (this.IsCommandLineRun) Console.WriteLine(e.Data);
+                }
+            };
+            myProcess.ErrorDataReceived += (sender, e) =>
+            {
+                if (e.Data != null)
+                {
+                    lock (processOutput) processOutput.AppendLine(e.Data);
+                    if (this.IsCommandLineRun) Console.Error.WriteLine(e.Data);
+                }
+            };
             myProcess.Exited += (sender, e) =>
             {
                 // Drain redirected output before resolving the TRX path reported by the executable.
@@ -879,16 +907,20 @@ namespace TestRunner.ViewModels
                     tcs.StdOut = XmlHelper.GetInnerTextFromTrx(resultFile, "/TestRun/Results/UnitTestResult/Output/StdOut");
                     tcs.StackTrace = XmlHelper.GetInnerTextFromTrx(resultFile, "/TestRun/Results/UnitTestResult/Output/ErrorInfo/StackTrace");
                     tcs.ResultFiles = XmlHelper.GetAttributeValueFromTrx(resultFile, "/TestRun/Results/UnitTestResult/ResultFiles/ResultFile", "path");
-                    tcs.ErrorMessage = tempErrorMessage;
+                    tcs.ErrorMessage = string.IsNullOrWhiteSpace(tempErrorMessage) &&
+                        (tcs.State == TestCaseState.Inconclusive || tcs.State == TestCaseState.NotExecuted)
+                        ? MsTestHelper.GetSkipMessage(processOutput.ToString(), tcs.ID.Substring(tcs.ID.LastIndexOf('.') + 1))
+                        : tempErrorMessage;
                     tcs.ClientMachineName = Environment.MachineName;
-
-                    if(tcs.State == TestCaseState.Passed || tcs.RerunTimes == AutoRerunTimes)
-                    {
-                        tcs.RerunCompleted = true;
-                    }
 
                     LoggerViewModel.Log(string.Format("{0} {1} [{2}].", testID, outCome, "LocalMachine"), logColor);
                 }
+
+                tcs.RerunCompleted =
+                    (tcs.State != TestCaseState.Failed &&
+                     tcs.State != TestCaseState.Inconclusive &&
+                     tcs.State != TestCaseState.Timeout) ||
+                    tcs.RerunTimes >= AutoRerunTimes;
 
                 tcs.BriefErrorMessage = (tcs.ErrorMessage ?? string.Empty).Replace("\r", "").Replace("\n", "");
 
@@ -897,6 +929,11 @@ namespace TestRunner.ViewModels
 
             myProcess.StartInfo = psi;
             tcs.StartTime = DateTime.Now;
+            if (this.IsCommandLineRun)
+            {
+                LoggerViewModel.Log(string.Format("Running {0} [LocalMachine].", tcs.ID));
+            }
+
             myProcess.Start();
             myProcess.BeginOutputReadLine();
             myProcess.BeginErrorReadLine();
@@ -907,7 +944,7 @@ namespace TestRunner.ViewModels
         /// </summary>
         internal void LoadAssembly()
         {
-            testAssembly = Assembly.LoadFrom(LocalTestDllUrl);
+            testMembers = TestAssemblyDiscovery.Load(LocalTestDllUrl);
         }
 
         /// <summary>
@@ -916,40 +953,8 @@ namespace TestRunner.ViewModels
         /// <returns>List int</returns>
         internal List<int> GetPriorities()
         {
-            List<int> p = new List<int>();
-            int tempPriority = int.MaxValue;
-
-            foreach (Type type in testAssembly.GetTypes())
-            {
-                foreach (MemberInfo mi in type.GetMembers())
-                {
-                    IList<CustomAttributeData> customAttributesdata = mi.GetCustomAttributesData();
-
-                    int customAttributeDataIndex = 0;
-
-                    foreach (object attribute in mi.GetCustomAttributes(true))
-                    {
-                        if (attribute.ToString() == "Microsoft.VisualStudio.TestTools.UnitTesting.PriorityAttribute")
-                        {
-                            tempPriority = (int)customAttributesdata[customAttributeDataIndex].ConstructorArguments[0].Value;
-                        }
-                    
-                        customAttributeDataIndex++;
-                    }
-
-                    if (tempPriority != int.MaxValue)
-                    {
-                        if(!p.Contains(tempPriority))
-                        {
-                            p.Add(tempPriority);
-                        }
-                    }
-                }
-            }
-
-            p.Sort();
-            
-            return p;
+            return testMembers.Where(test => test.Name != null || test.Priority.HasValue)
+                .Select(test => test.Priority.GetValueOrDefault()).Distinct().OrderBy(priority => priority).ToList();
         }
 
         /// <summary>
@@ -960,30 +965,17 @@ namespace TestRunner.ViewModels
         {
             Dictionary<string, int> customTestPropertyDictionary = new Dictionary<string, int>();
 
-            foreach (Type type in testAssembly.GetTypes())
+            foreach (DiscoveredTestMember test in testMembers)
             {
-                foreach (MemberInfo mi in type.GetMembers())
+                foreach (string customTestProperty in test.Properties.Keys)
                 {
-                    IList<CustomAttributeData> customAttributesdata = mi.GetCustomAttributesData();
-
-                    int customAttributeDataIndex = 0;
-
-                    foreach (object attribute in mi.GetCustomAttributes(true))
+                    if (!customTestPropertyDictionary.ContainsKey(customTestProperty))
                     {
-                        if (attribute.ToString() == "Microsoft.VisualStudio.TestTools.UnitTesting.TestPropertyAttribute")
-                        {
-                            string costumTestProperty = customAttributesdata[customAttributeDataIndex].ConstructorArguments[0].Value.ToString();
-                            if (!customTestPropertyDictionary.Keys.Contains(costumTestProperty))
-                            {
-                                customTestPropertyDictionary.Add(costumTestProperty, 0);
-                            }
-                            else
-                            {
-                                customTestPropertyDictionary[costumTestProperty]++;
-                            }
-                        }
-
-                        customAttributeDataIndex++;
+                        customTestPropertyDictionary.Add(customTestProperty, 0);
+                    }
+                    else
+                    {
+                        customTestPropertyDictionary[customTestProperty]++;
                     }
                 }
             }
@@ -1004,89 +996,21 @@ namespace TestRunner.ViewModels
         {
             this.TestCasesModel.Clear();
 
-            foreach (Type type in testAssembly.GetTypes())
+            foreach (DiscoveredTestMember test in testMembers.Where(member => member.Name != null))
             {
-                foreach (MemberInfo mi in type.GetMembers())
+                string value;
+                TestCasesModel.Add(new TestCase
                 {
-                    TestCase testCase = new TestCase();
-
-                    IList<CustomAttributeData> customAttributesdata = mi.GetCustomAttributesData();
-
-                    int customAttributeDataIndex = 0;
-
-                    foreach (object attribute in mi.GetCustomAttributes(true))
-                    {
-                        if (attribute.ToString() == "Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute")
-                        {
-                            testCase.Name = mi.Name;
-                            testCase.ID = string.Join(".", mi.DeclaringType.FullName, mi.Name);
-                        }
-
-                        if (attribute.ToString() == "Microsoft.VisualStudio.TestTools.UnitTesting.PriorityAttribute")
-                        {
-                            testCase.Priority = (int)customAttributesdata[customAttributeDataIndex].ConstructorArguments[0].Value;
-                        }
-
-                        if (attribute.ToString() == "Microsoft.VisualStudio.TestTools.UnitTesting.OwnerAttribute")
-                        {
-                            testCase.Owner = customAttributesdata[customAttributeDataIndex].ConstructorArguments[0].Value.ToString();
-                        }
-
-                        if (attribute.ToString() == "Microsoft.VisualStudio.TestTools.UnitTesting.IgnoreAttribute")
-                        {
-                            testCase.Ignore = true;
-                        }
-
-                        if (attribute.ToString() == "Microsoft.VisualStudio.TestTools.UnitTesting.DescriptionAttribute")
-                        {
-                            testCase.Description = customAttributesdata[customAttributeDataIndex].ConstructorArguments[0].Value.ToString().Replace("\r\n", "");
-                        }
-
-                        // Custom test properties
-                        if (custom1 != string.Empty)
-                        {
-                            if (attribute.ToString() == "Microsoft.VisualStudio.TestTools.UnitTesting.TestPropertyAttribute")
-                            {
-                                //"CaseID", "JobId" or "Locale"
-                                if (customAttributesdata[customAttributeDataIndex].ConstructorArguments[0].Value.ToString().Equals(custom1))
-                                {
-                                    testCase.Custom1 = customAttributesdata[customAttributeDataIndex].ConstructorArguments[1].Value.ToString();
-                                }
-                            }
-                        }
-
-                        if (custom2 != string.Empty)
-                        {
-                            if (attribute.ToString() == "Microsoft.VisualStudio.TestTools.UnitTesting.TestPropertyAttribute")
-                            {
-                                //"CaseID", "JobId" or "Locale"
-                                if (customAttributesdata[customAttributeDataIndex].ConstructorArguments[0].Value.ToString().Equals(custom2))
-                                {
-                                    testCase.Custom2 = customAttributesdata[customAttributeDataIndex].ConstructorArguments[1].Value.ToString();
-                                }
-                            }
-                        }
-
-                        if (custom3 != string.Empty)
-                        {
-                            if (attribute.ToString() == "Microsoft.VisualStudio.TestTools.UnitTesting.TestPropertyAttribute")
-                            {
-                                //"CaseID", "JobId" or "Locale"
-                                if (customAttributesdata[customAttributeDataIndex].ConstructorArguments[0].Value.ToString().Equals(custom3))
-                                {
-                                    testCase.Custom3 = customAttributesdata[customAttributeDataIndex].ConstructorArguments[1].Value.ToString();
-                                }
-                            }
-                        }
-
-                        customAttributeDataIndex++;
-                    }
-
-                    if (testCase.Name != null)
-                    {
-                        TestCasesModel.Add(testCase);
-                    }
-                }
+                    Name = test.Name,
+                    ID = test.ID,
+                    Priority = test.Priority.GetValueOrDefault(),
+                    Owner = test.Owner,
+                    Description = test.Description,
+                    Ignore = test.Ignore,
+                    Custom1 = test.Properties.TryGetValue(custom1, out value) ? value : null,
+                    Custom2 = test.Properties.TryGetValue(custom2, out value) ? value : null,
+                    Custom3 = test.Properties.TryGetValue(custom3, out value) ? value : null
+                });
             }
         }
 

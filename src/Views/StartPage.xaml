@@ -63,22 +63,48 @@
                 <ItemsControl x:Name="RecentTestBitsList" ItemsSource="{Binding RecentTestBits, ElementName=Root}" HorizontalContentAlignment="Stretch">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel Margin="5,2" HorizontalAlignment="Stretch">
+                            <Border Margin="0,2" Padding="5,3" CornerRadius="3" HorizontalAlignment="Stretch">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="#EEF0FF"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
                                         <Hyperlink Click="RecentTestBitClick" ToolTip="{Binding Path}">
                                             <Run Text="{Binding Name, Mode=OneWay}"/>
                                         </Hyperlink>
                                     </TextBlock>
                                     <TextBlock Grid.Column="1" Text="  " TextWrapping="NoWrap"/>
-                                    <TextBlock Grid.Column="2" FontSize="12" Foreground="#666666" Text="{Binding Path=Path}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="12" Foreground="#666666" Text="{Binding Path=Path}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                    <Button Grid.Column="3" Content="X" Width="24" Height="24" Margin="8,0,0,0"
+                                            Background="Transparent" BorderThickness="0" Foreground="#666666"
+                                            Cursor="Hand" ToolTip="Remove from Recent" AutomationProperties.Name="Remove from Recent"
+                                            Click="RemoveRecentTestBitClick">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Visibility" Value="Hidden"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
                                 </Grid>
-                            </StackPanel>
+                            </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

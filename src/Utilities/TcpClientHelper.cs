@@ -387,6 +387,7 @@ namespace TestRunner.Utilities
                         return;
                     }
 
+                    (sender as Process).WaitForExit();
                     string resultInnerXml = XmlHelper.GetInnerXmlFromTrx(actualResultFile, "/TestRun/Results");
                     if (resultInnerXml == string.Empty)
                     {
@@ -394,6 +395,16 @@ namespace TestRunner.Utilities
                     }
                     else
                     {
+                        if (XmlHelper.GetAttributeValueFromXml(resultInnerXml, "/UnitTestResult", "outcome") != "Passed" &&
+                            string.IsNullOrWhiteSpace(XmlHelper.GetInnerTextFromXml(resultInnerXml, "/UnitTestResult/Output/ErrorInfo/Message")))
+                        {
+                            string skipMessage = MsTestHelper.GetSkipMessage(processOutput.ToString(), id.Substring(id.LastIndexOf('.') + 1));
+                            if (skipMessage.Length > 0)
+                            {
+                                resultInnerXml = XmlHelper.AddErrorMessageToXml(resultInnerXml, skipMessage);
+                            }
+                        }
+
                         LogTestResult(resultInnerXml);
                         SendMessageToServer("RUNTESTRESULT$" + resultInnerXml);
                     }

@@ -1,0 +1,5 @@
+# ADS route used by the SSL API; ssl_sink uses port 14002.
+*ipcRoute: ssl_sink 10.167.154.38
+*UserName: CCC
+*FeedName: ELEKTRON_DD
+*ipcConnectionTimeout: 10

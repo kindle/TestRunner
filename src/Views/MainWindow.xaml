@@ -73,12 +73,17 @@
                         <Image Source="/Resources/TabClientExplorer.ico" Height="18" />
                     </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Test View" Click="MenuItemTestCaseExplorerClick">
+                <MenuItem Header="_Test Explorer" Click="MenuItemTestCaseExplorerClick">
                     <MenuItem.Icon>
                         <Image Source="/Resources/TabTestCaseView.ico" Height="18" />
                     </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="C_onfig Explorer" Click="MenuItemConfigExplorerClick" />
+                <MenuItem Header="P_roperties" Click="MenuItemConfigExplorerClick">
+                    <MenuItem.Icon>
+                        <Image Source="/Resources/TabTestPassView.ico" Height="18" />
+                    </MenuItem.Icon>
+                </MenuItem>
+
                 <!--<MenuItem Header="_Log Viewer" Click="MenuItemTestPassExplorerClick">
                     <MenuItem.Icon>
                         <Image Source="/Resources/TabTestPassView.ico" Height="18" />

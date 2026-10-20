@@ -28,7 +28,7 @@
     <UpdateRequired>false</UpdateRequired>
     <MapFileExtensions>true</MapFileExtensions>
     <ApplicationRevision>37</ApplicationRevision>
-    <ApplicationVersion>1.0.0.%2a</ApplicationVersion>
+    <ApplicationVersion>1.0.19</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <PublishWizardCompleted>true</PublishWizardCompleted>
     <BootstrapperEnabled>true</BootstrapperEnabled>
@@ -95,7 +95,7 @@
     <ManifestKeyFile>TestRunner_TemporaryKey.pfx</ManifestKeyFile>
   </PropertyGroup>
   <PropertyGroup>
-    <GenerateManifests>true</GenerateManifests>
+    <GenerateManifests>false</GenerateManifests>
   </PropertyGroup>
   <PropertyGroup>
     <SignManifests>false</SignManifests>
@@ -166,6 +166,7 @@
     <Compile Include="Models\TestPassTemplate.cs" />
     <Compile Include="Models\TestPassTemplatesModel.cs" />
     <Compile Include="Utilities\MsTestHelper.cs" />
+    <Compile Include="Utilities\TestAssemblyDiscovery.cs" />
     <Compile Include="Utilities\TestMachineTreeViewHelper.cs" />
     <Compile Include="Utilities\SettingsHelper.cs" />
     <Compile Include="Utilities\OfficeHelper.cs" />
@@ -419,6 +420,7 @@
     <Resource Include="Resources\StartPageTopRight3.png" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Import Project="scripts\IncrementVersion.targets" />
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
        Other similar extension points exist, see Microsoft.Common.targets.
   <Target Name="BeforeBuild">

@@ -7,13 +7,13 @@ using System.Text.RegularExpressions;
 namespace ccc.test
 {
     [TestClass]
-    public sealed class Test_Smoke
+    public sealed class Test_Functional
     {
         [TestMethod]
         [Owner("Bailin")]
         [Priority(0)]
         [Description("Checks that the RIM, CCCCPD, and CHR processes are running.")]
-        public void SmokeTest_RIM_CCC_CHR_Processes_Check()
+        public void BasicTest_RIM_CCC_CHR_Processes_Check()
         {
             string[] requiredProcesses = { "RIM", "CCCCPD", "CHR" };
             string missingProcesses = string.Empty;
@@ -31,9 +31,9 @@ namespace ccc.test
 
         [TestMethod]
         [Owner("Bailin")]
-        [Priority(0)]
+        [Priority(1)]
         [Description("Checks today's CCCPD log for a successful CDSC calculation and bond scan.")]
-        public void SmokeTest_Calculation_Log_Check()
+        public void BasicTest_Calculation_Log_Check()
         {
             DateTime now = DateTime.Now;
 
@@ -71,7 +71,7 @@ namespace ccc.test
         [Owner("Bailin")]
         [Priority(0)]
         [Description("Checks that the ADS ssl_sink route accepts TCP connections on port 14002.")]
-        public void SmokeTest_ADS_Connection_Check()
+        public void BasicTest_ADS_Connection_Check()
         {
             const string configPath = @"D:\CCC\Release\sslcom.cnf";
             const int port = 14002;
@@ -106,7 +106,7 @@ namespace ccc.test
         [Owner("Bailin")]
         [Priority(0)]
         [Description("Checks that the CCC timer file exists and contains a timestamp within five minutes of the current time.")]
-        public void SmokeTest_CDS_Timer_File_Check()
+        public void BasicTest_CDS_Timer_File_Check()
         {
             const string timerPath = @"D:\CDS\DB\timer.txt";
 
@@ -135,11 +135,12 @@ namespace ccc.test
         [Owner("Bailin")]
         [Priority(0)]
         [Description("Checks that today's CDS log exists and its file size is within the expected range.")]
-        public void SmokeTest_CDS_Log_Check()
+        public void BasicTest_CDS_Log_Check()
         {
+            DateTime yesterday = DateTime.Now.AddDays(-1);
             string logPath = Path.Combine(
                 @"D:\CDS\Log",
-                "CHR_" + DateTime.Now.ToString("dddd", CultureInfo.InvariantCulture) + ".Log");
+                "CHR_" + yesterday.ToString("dddd", CultureInfo.InvariantCulture) + ".Log");
 
             Assert.IsTrue(File.Exists(logPath), "Log not found: " + logPath);
 

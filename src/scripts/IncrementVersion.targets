@@ -1,0 +1,72 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <UsingTask TaskName="IncrementTestRunnerVersion"
+             TaskFactory="CodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <ProjectFile ParameterType="System.String" Required="true" />
+      <AssemblyInfoFile ParameterType="System.String" Required="true" />
+      <NewVersion ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        string projectText;
+        Encoding projectEncoding;
+        using (var reader = new StreamReader(ProjectFile))
+        {
+            projectText = reader.ReadToEnd();
+            projectEncoding = reader.CurrentEncoding;
+        }
+        var versionPattern = new Regex(@"(<ApplicationVersion>)(\d+)\.(\d+)\.(\d+)(?:\.(?:\d+|%2[aA]|\*))?(</ApplicationVersion>)");
+        Match version = versionPattern.Match(projectText);
+        if (!version.Success)
+        {
+            Log.LogError("ApplicationVersion must contain a numeric major.minor.patch version.");
+            return false;
+        }
+
+        int major = int.Parse(version.Groups[2].Value);
+        int minor = int.Parse(version.Groups[3].Value);
+        int patch = int.Parse(version.Groups[4].Value) + 1;
+        if (patch >= 100)
+        {
+            patch = 0;
+            minor++;
+        }
+        NewVersion = string.Format("{0}.{1}.{2}", major, minor, patch);
+
+        string assemblyText;
+        Encoding assemblyEncoding;
+        using (var reader = new StreamReader(AssemblyInfoFile))
+        {
+          assemblyText = reader.ReadToEnd();
+          assemblyEncoding = reader.CurrentEncoding;
+        }
+        var assemblyPattern = new Regex(@"(^\[assembly:\s*Assembly(?:File)?Version\(""\s*)[^""]+(""\)\])", RegexOptions.Multiline);
+        if (assemblyPattern.Matches(assemblyText).Count != 2)
+        {
+            Log.LogError("Expected AssemblyVersion and AssemblyFileVersion in {0}.", AssemblyInfoFile);
+            return false;
+        }
+
+        projectText = versionPattern.Replace(projectText,
+            match => match.Groups[1].Value + NewVersion + match.Groups[5].Value, 1);
+        assemblyText = assemblyPattern.Replace(assemblyText,
+            match => match.Groups[1].Value + NewVersion + ".0" + match.Groups[2].Value);
+        File.WriteAllText(ProjectFile, projectText, projectEncoding);
+        File.WriteAllText(AssemblyInfoFile, assemblyText, assemblyEncoding);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="IncrementApplicationVersion" BeforeTargets="BeforeBuild"
+      Condition="'$(DesignTimeBuild)' != 'true'">
+    <IncrementTestRunnerVersion ProjectFile="$(MSBuildProjectFullPath)"
+                                AssemblyInfoFile="$(MSBuildProjectDirectory)\Properties\AssemblyInfo.cs">
+      <Output TaskParameter="NewVersion" PropertyName="ApplicationVersion" />
+    </IncrementTestRunnerVersion>
+    <Message Text="Building TestRunner version $(ApplicationVersion)" Importance="high" />
+  </Target>
+</Project>

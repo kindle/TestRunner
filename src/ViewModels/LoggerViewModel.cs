@@ -24,6 +24,8 @@ namespace TestRunner.ViewModels
         private static readonly object LogFileLock = new object();
         private static string logFile;
 
+        internal static bool LogToConsole { get; set; }
+
         /// <summary>
         /// Initializes a new instance of the LoggerViewModel class
         /// </summary>
@@ -63,6 +65,39 @@ namespace TestRunner.ViewModels
             {
                 DateTime timestamp = DateTime.Now;
                 string message = timestamp.ToString("hh:mm:ss tt: ") + text.Trim();
+
+                if (LogToConsole)
+                {
+                    try
+                    {
+                        string outcome = color == Colors.Green ? "Passed" : color == Colors.Red ? "Failed" : null;
+                        int outcomeIndex = outcome == null ? -1 : message.LastIndexOf(" " + outcome + " [", StringComparison.Ordinal);
+                        if (outcomeIndex < 0 || Console.IsOutputRedirected)
+                        {
+                            Console.WriteLine(message);
+                        }
+                        else
+                        {
+                            Console.Write(message.Substring(0, outcomeIndex + 1));
+                            ConsoleColor originalColor = Console.ForegroundColor;
+                            try
+                            {
+                                Console.ForegroundColor = outcome == "Passed" ? ConsoleColor.Green : ConsoleColor.Red;
+                                Console.Write(outcome);
+                            }
+                            finally
+                            {
+                                Console.ForegroundColor = originalColor;
+                            }
+
+                            Console.WriteLine(message.Substring(outcomeIndex + 1 + outcome.Length));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine("Failed to write TestRunner console log: " + ex.Message);
+                    }
+                }
 
                 LogsModel.Add(new Log
                 {

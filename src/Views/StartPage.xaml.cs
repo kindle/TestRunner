@@ -247,6 +247,32 @@ namespace TestRunner.Views
             }
         }
 
+        private void RemoveRecentTestBitClick(object sender, RoutedEventArgs e)
+        {
+            RecentTestBit recentTestBit = (sender as Button)?.DataContext as RecentTestBit;
+            if (recentTestBit == null)
+            {
+                return;
+            }
+
+            MessageBoxResult result = MessageBox.Show(
+                Window.GetWindow(this),
+                string.Format("Remove '{0}' from Recent?\n\nThe file will not be deleted.\n{1}", recentTestBit.Name, recentTestBit.Path),
+                "Remove Recent Item",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question,
+                MessageBoxResult.No);
+            if (result != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            this.RecentTestBits.Remove(recentTestBit);
+            SettingsHelper.SaveRecentTestBitPaths(this.RecentTestBits.Select(item => item.Path));
+            this.OnPropertyChanged("RecentSectionVisibility");
+            this.OnPropertyChanged("MoreRecentProjectsVisibility");
+        }
+
         private void LoadTestBits(string path)
         {
             if (!File.Exists(path))

@@ -20,8 +20,19 @@ namespace TestRunner.Views
     public partial class ScheduleSettings : Window
     {
         public ScheduleSettings()
+            : this(false)
+        {
+        }
+
+        public ScheduleSettings(bool showClients)
         {
             InitializeComponent();
+
+            if (showClients)
+            {
+                this.ClientList.ItemsSource = TestMachinesViewModel.ClientsModel;
+                this.ClientSelection.Visibility = Visibility.Visible;
+            }
 
             SettingsHelper.LoadRunSettings();
             this.AutoSendEmail.IsChecked = TestCasesViewModel.AutoSendEmail;

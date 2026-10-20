@@ -9,12 +9,48 @@ using System.Linq;
 namespace TestRunner.Utilities
 {
     using System.IO;
+    using System.Text;
+    using System.Text.RegularExpressions;
 
     /// <summary>
     /// MsTest helper
     /// </summary>
     internal class MsTestHelper
     {
+        /// <summary>
+        /// Get the reason a test was skipped or inconclusive from the test host console output; the TRX does not record it
+        /// </summary>
+        /// <param name="output">Console output of the test host</param>
+        /// <param name="testName">Test method name</param>
+        /// <returns>Reason, or empty when not found</returns>
+        public static string GetSkipMessage(string output, string testName)
+        {
+            var lines = (output ?? string.Empty).Split(new[] { "\r\n", "\n" }, System.StringSplitOptions.None);
+            var message = new StringBuilder();
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (!Regex.IsMatch(lines[i], @"^skipped\s+" + Regex.Escape(testName) + @"(\s|$)"))
+                {
+                    continue;
+                }
+
+                for (int j = i + 1; j < lines.Length && lines[j].Length > 0 && char.IsWhiteSpace(lines[j][0]); j++)
+                {
+                    string line = lines[j].Trim();
+                    if (line == "Standard output" || line == "Error output")
+                    {
+                        break;
+                    }
+
+                    message.AppendLine(line);
+                }
+
+                break;
+            }
+
+            return Regex.Replace(message.ToString().Trim(), @"^Assert\.Inconclusive failed\.\s*", string.Empty);
+        }
+
         /// <summary>
         /// Specify the bat in order to run mstest.exe in cmd
         /// </summary>

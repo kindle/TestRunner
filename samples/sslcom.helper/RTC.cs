@@ -4,7 +4,7 @@ using System.Net;
 using System.Runtime.ExceptionServices;
 using System.Windows.Forms;
 
-namespace ccc.test
+namespace SslCom.Helper
 {
     public static class RTC
     {
@@ -12,14 +12,16 @@ namespace ccc.test
         public const string Prod = "EMEA_EAAS_ERT_BON_AD";
 
         private const string AdsHost = "10.167.154.38";
-
-        // The SSL connection is process-wide, so parallel tests must not share it concurrently.
         private static readonly object AdsLock = new object();
 
-        // Fails the test if any of the FIDs differ for the RIC between the SIT and production feeds.
         public static void CompareRicFids(string ric, params int[] fids)
         {
-            RunOnAds(() =>
+            CompareRicFids(ric, "CCC", fids);
+        }
+
+        public static void CompareRicFids(string ric, string clientSuffix, params int[] fids)
+        {
+            RunOnAds(clientSuffix, () =>
             {
                 Dictionary<int, string> sit = GetFidValues(Sit, ric, fids);
                 Dictionary<int, string> prod = GetFidValues(Prod, ric, fids);
@@ -29,22 +31,29 @@ namespace ccc.test
                     .Select(fid => "FID " + fid + ": SIT=" + sit[fid] + "; production=" + prod[fid])
                     .ToArray();
 
-                Assert.AreEqual(0, differences.Length, ric + " differs. " + string.Join(" | ", differences));
+                Ensure(differences.Length == 0, ric + " differs. " + string.Join(" | ", differences));
             });
         }
 
-        // Fails the test if the FID value of the RIC on the feed (SIT by default) is not the expected value.
-        public static void VerifyRicFid(string ric, int fid, string expectedValue, string feed = Sit)
+        public static void VerifyRicFid(string ric, int fid, string expectedValue, string feed = Sit, string clientSuffix = "CCC")
         {
-            RunOnAds(() =>
+            RunOnAds(clientSuffix, () =>
             {
                 string actual = GetFidValues(feed, ric, new[] { fid })[fid];
-                Assert.AreEqual(expectedValue, actual, "FID " + fid + " of " + ric + " on " + feed + " is unexpected.");
+                Ensure(
+                    expectedValue == actual,
+                    "FID " + fid + " of " + ric + " on " + feed + " is unexpected. Expected " + expectedValue + ", got " + actual + ".");
             });
         }
 
-        // TestRunner only lists [TestMethod], so the STA thread COM callbacks need is created here instead.
-        private static void RunOnAds(Action action)
+        public static Dictionary<int, string> GetRicFids(string ric, int[] fids, string feed = Sit, string clientSuffix = "CCC")
+        {
+            var values = new Dictionary<int, string>();
+            RunOnAds(clientSuffix, () => values = GetFidValues(feed, ric, fids));
+            return values;
+        }
+
+        private static void RunOnAds(string clientSuffix, Action action)
         {
             lock (AdsLock)
             {
@@ -53,7 +62,7 @@ namespace ccc.test
                 {
                     try
                     {
-                        ConnectAndRun(action);
+                        ConnectAndRun(clientSuffix, action);
                     }
                     catch (Exception ex)
                     {
@@ -71,18 +80,18 @@ namespace ccc.test
             }
         }
 
-        private static void ConnectAndRun(Action action)
+        private static void ConnectAndRun(string clientSuffix, Action action)
         {
             var context = new SSLConfig.SSLContext();
             try
             {
                 context.Disconnect();
                 context.HostList = AdsHost;
-                context.UserName = Dns.GetHostName().ToUpperInvariant() + "-CCC";
+                context.UserName = Dns.GetHostName().ToUpperInvariant() + "-" + clientSuffix;
                 context.Connect();
 
                 var services = new RecordServicePoolClass();
-                Assert.IsTrue(
+                Ensure(
                     WaitUntil(() => services.HasService(Sit) && services.HasService(Prod), 60),
                     "ADS feeds not found at " + AdsHost + ". Status: " + services.Text);
 
@@ -130,7 +139,7 @@ namespace ccc.test
                 bag.Add(ric);
                 bag.Start();
 
-                Assert.IsTrue(
+                Ensure(
                     WaitUntil(() => fids.All(values.ContainsKey), 30),
                     "Missing FID data for " + ric + " from " + feed + ". Got: " + string.Join(",", values.Keys) + ". Bag status: " + bag.Text);
                 return values;
@@ -160,6 +169,14 @@ namespace ccc.test
             }
 
             return true;
+        }
+
+        private static void Ensure(bool condition, string message)
+        {
+            if (!condition)
+            {
+                throw new InvalidOperationException(message);
+            }
         }
     }
 }

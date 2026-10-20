@@ -1,0 +1,10 @@
+*UserName: all_passed
+*ipcRoute: triarch_sink 192.168.5.101
+*ipcConnectionTimeout: 10
+
+*feedname:IDN_RDF
+
+#*messageTracingFlags: SSL_TRACE_IN SSL_TRACE_OUT SSL_TRACE_DATA
+#*messageTracing: 50000000
+#*functionLogging: 20000
+#*eventLogging: 20000

@@ -6,6 +6,7 @@ set "SAMPLES_DIR=%~dp0..\samples"
 call :clean_project "%SAMPLES_DIR%\ccc.test"
 call :clean_project "%SAMPLES_DIR%\syc.test"
 call :clean_project "%SAMPLES_DIR%\vah2w.test"
+call :clean_project "%SAMPLES_DIR%\sslcom.helper"
 if "%CLEAN_FAILED%"=="1" exit /b 1
 exit /b 0
 

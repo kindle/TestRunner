@@ -10,6 +10,8 @@ namespace TestRunner.Views
     using System.Collections.Generic;
     using System.ComponentModel;
     using System.Diagnostics;
+    using System.IO;
+    using System.Linq;
     using System.Threading;
     using System.Xml;
     using System.Windows;
@@ -17,10 +19,11 @@ namespace TestRunner.Views
     using System.Windows.Input;
     using System.Windows.Threading;
 
+    using Microsoft.Win32;
+
     using TestRunner.Models;
     using TestRunner.Utilities;
     using TestRunner.ViewModels;
-    using Microsoft.Win32;
 
     /// <summary>
     /// Interaction logic for MainWindow.xaml
@@ -55,6 +58,8 @@ namespace TestRunner.Views
         /// Property changed event handler
         /// </summary>
         public event PropertyChangedEventHandler PropertyChanged;
+
+        public event Action<int> CommandLineRunCompleted;
 
         /// <summary>
         /// On property changed event
@@ -105,6 +110,63 @@ namespace TestRunner.Views
 
             //this.ExplorerContainer.SelectedIndex = 1;
             //this.ExplorerContainer.Items.Refresh();
+        }
+
+        public void RunFromCommandLine(string testBitsPath)
+        {
+            try
+            {
+                this.testCasesViewModel.IsCommandLineRun = true;
+                TestCasesViewModel.LocalTestDllUrl = Path.GetFullPath(testBitsPath);
+                TestCasesViewModel.LocalTestSettingsUrl = TestCasesViewModel.SourceTestSettingsUrl;
+                this.testCasesViewModel.LoadAssembly();
+                this.testCasesViewModel.LoadTests(string.Empty, string.Empty, string.Empty);
+                this.testCasesViewModel.ToggleAllTestsCheckedState(true);
+
+                int selectedTestCount = this.testCasesViewModel.GetCheckedTestCasesCount();
+                if (selectedTestCount == 0)
+                {
+                    throw new InvalidOperationException("No runnable test methods were found in the test assembly.");
+                }
+
+                Console.WriteLine("Discovered {0} runnable test(s). AutoSendEmail={1}.", selectedTestCount, TestCasesViewModel.AutoSendEmail);
+                LoggerViewModel.BeginTestRun();
+                this.testCasesViewModel.InitializeTestRun();
+                this.testCasesViewModel.LocalRunCompleted += this.OnCommandLineLocalRunCompleted;
+                this.testCasesViewModel.RunLocally();
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("Local test run failed to start: " + ex);
+                Action<int> completed = this.CommandLineRunCompleted;
+                if (completed != null)
+                {
+                    completed(1);
+                }
+            }
+        }
+
+        private void OnCommandLineLocalRunCompleted()
+        {
+            this.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                this.testCasesViewModel.LocalRunCompleted -= this.OnCommandLineLocalRunCompleted;
+                var selectedTests = this.testCasesViewModel.TestCasesModelICollectionView
+                    .Cast<TestCase>()
+                    .Where(test => test.IsChecked)
+                    .ToList();
+                int failedTestCount = selectedTests.Count(test => test.State != TestCaseState.Passed);
+                Console.WriteLine("Local run completed: {0} test(s), {1} passed, {2} not passed.",
+                    selectedTests.Count,
+                    selectedTests.Count - failedTestCount,
+                    failedTestCount);
+
+                Action<int> completed = this.CommandLineRunCompleted;
+                if (completed != null)
+                {
+                    completed(failedTestCount == 0 ? 0 : 1);
+                }
+            }));
         }
 
         void MainWindow_Closed(object sender, System.EventArgs e)
@@ -164,7 +226,7 @@ namespace TestRunner.Views
             string dllFileName = sourceUrl.Substring(sourceUrl.LastIndexOf("\\") + 1);
             string testSettingsFileName = TestCasesViewModel.SourceTestSettingsUrl.Substring(TestCasesViewModel.SourceTestSettingsUrl.LastIndexOf("\\") + 1);
             string sourceDirectory = sourceUrl.Substring(0, sourceUrl.LastIndexOf("\\")) + "\\*";
-            string destDirectory = Environment.CurrentDirectory + "\\TestBits" + DateTime.Now.ToString("_yyyy_MM_dd_hh_mm_ss");
+            string destDirectory = Environment.CurrentDirectory + "\\TestBits" + DateTime.Now.ToString("_yyyy_MM_dd_HH_mm_ss") + "_" + Guid.NewGuid().ToString("N");
             
             TestCasesViewModel.LocalTestDllUrl = destDirectory + "\\" + dllFileName;
             TestCasesViewModel.LocalTestSettingsUrl = destDirectory + "\\" + testSettingsFileName;
@@ -241,22 +303,22 @@ namespace TestRunner.Views
                             Tag = i
                         };
                         this.priorityContainer.Children.Add(cb);
-
-                        if (autoDetect.IsChecked == true)
-                        {
-                            List<KeyValuePair<string, int>> list = testCasesViewModel.GetTop3CustomTestPriorities();
-
-                            this.CustomTestProperty1.Text = list.Count >= 1 ? list[0].Key : string.Empty;
-                            this.CustomTestProperty2.Text = list.Count >= 2 ? list[1].Key : string.Empty;
-                            this.CustomTestProperty3.Text = list.Count >= 3 ? list[2].Key : string.Empty;
-                        }
-                        
-                        testCasesViewModel.LoadTests(
-                            this.CustomTestProperty1.Text, 
-                            this.CustomTestProperty2.Text,
-                            this.CustomTestProperty3.Text);
-                        this.InitialFilter();
                     }
+
+                    if (autoDetect.IsChecked == true)
+                    {
+                        List<KeyValuePair<string, int>> list = testCasesViewModel.GetTop3CustomTestPriorities();
+
+                        this.CustomTestProperty1.Text = list.Count >= 1 ? list[0].Key : string.Empty;
+                        this.CustomTestProperty2.Text = list.Count >= 2 ? list[1].Key : string.Empty;
+                        this.CustomTestProperty3.Text = list.Count >= 3 ? list[2].Key : string.Empty;
+                    }
+
+                    testCasesViewModel.LoadTests(
+                        this.CustomTestProperty1.Text,
+                        this.CustomTestProperty2.Text,
+                        this.CustomTestProperty3.Text);
+                    this.InitialFilter();
                 }));
 
                 this.statusBarText.Dispatcher.Invoke(DispatcherPriority.Normal, (Action)(() =>
@@ -966,10 +1028,10 @@ namespace TestRunner.Views
         /// <param name="e">Execute routed event args</param>
         private void RunSelectionOnClientsExecute(object sender, ExecutedRoutedEventArgs e)
         {
-            this.ScheduleTestPass(this.testCasesViewModel.RunOnClients);
+            this.ScheduleTestPass(this.testCasesViewModel.RunOnClients, true);
         }
 
-        private void ScheduleTestPass(Action action)
+        private void ScheduleTestPass(Action action, bool showClients = false)
         {
             if (this.testCasesViewModel.GetCheckedTestCasesCount() == 0)
             {
@@ -977,7 +1039,7 @@ namespace TestRunner.Views
             }
             else
             {
-                var settingsDialog = new ScheduleSettings();
+                var settingsDialog = new ScheduleSettings(showClients);
                 if (settingsDialog.ShowDialog() == true)
                 {
                     this.RefreshTestPassMonitorTab();

@@ -41,6 +41,29 @@ namespace TestRunner.Utilities
             return node == null ? string.Empty : node.InnerText;
         }
 
+        /// <summary>
+        /// Add Output/ErrorInfo/Message to the UnitTestResult node
+        /// </summary>
+        /// <param name="resultsInnerXml">UnitTestResult xml</param>
+        /// <param name="message">Message to add</param>
+        /// <returns>Updated xml</returns>
+        public static string AddErrorMessageToXml(string resultsInnerXml, string message)
+        {
+            XmlDocument doc = new XmlDocument();
+            doc.InnerXml = resultsInnerXml;
+            var result = doc.SelectSingleNode("/UnitTestResult");
+            if (result == null)
+            {
+                return resultsInnerXml;
+            }
+
+            var output = result.SelectSingleNode("Output") ?? result.AppendChild(doc.CreateElement("Output"));
+            var errorInfo = output.SelectSingleNode("ErrorInfo") ?? output.AppendChild(doc.CreateElement("ErrorInfo"));
+            var messageNode = errorInfo.SelectSingleNode("Message") ?? errorInfo.AppendChild(doc.CreateElement("Message"));
+            messageNode.InnerText = message;
+            return doc.OuterXml;
+        }
+
         public static string GetInnerXmlFromTrx(string fileName, string queryString)
         {
             XmlDocument doc = new XmlDocument();
