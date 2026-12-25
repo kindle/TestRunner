@@ -150,6 +150,19 @@ namespace TestRunner.Utilities
                                     clientInfo.ClientName = messages[0];
                                     clientInfo.ClientOS = messages[1];
                                     clientInfo.Client = clients[i].Client;
+                                    var remoteEndPoint = clientInfo.Client.Client.RemoteEndPoint as IPEndPoint;
+                                    if (remoteEndPoint != null)
+                                    {
+                                        IPAddress address = remoteEndPoint.Address;
+                                        clientInfo.ClientIP = address.IsIPv4MappedToIPv6 ? address.MapToIPv4().ToString() : address.ToString();
+                                    }
+
+                                    IPAddress reportedAddress;
+                                    if (messages.Length > 2 && IPAddress.TryParse(messages[2], out reportedAddress)
+                                        && reportedAddress.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                                    {
+                                        clientInfo.ClientIP = reportedAddress.ToString();
+                                    }
 
                                     clients[i] = clientInfo;
 
@@ -163,6 +176,7 @@ namespace TestRunner.Utilities
                                                 alreadyInMachineList = true;
                                                 machine.State = TestMachineState.Free;
                                                 machine.IsChecked = true;
+                                                machine.IPAddress = clientInfo.ClientIP;
                                                 break;
                                             }
                                         }
@@ -173,6 +187,7 @@ namespace TestRunner.Utilities
                                                 new TestMachine()
                                                 {
                                                     Name = clientInfo.ClientName,
+                                                    IPAddress = clientInfo.ClientIP,
                                                     Tag = "Machine",
                                                     State = TestMachineState.Free,
                                                     IsChecked = true
@@ -180,6 +195,7 @@ namespace TestRunner.Utilities
                                                 );
                                         }
 
+                                        TestMachineTreeViewHelper.SaveIPAddress(clientInfo.ClientName, clientInfo.ClientIP);
                                         TestMachineTreeViewHelper.SaveSettings();
 
                                         if (enableCrossThreadLog)
@@ -356,6 +372,10 @@ namespace TestRunner.Utilities
                 var endTime = XmlHelper.GetAttributeValueFromXml(resultsInnerXml, "/UnitTestResult", "endTime");
                 var errorMessage = XmlHelper.GetInnerTextFromXml(resultsInnerXml, "UnitTestResult/Output/ErrorInfo/Message");
                 var stdOut = XmlHelper.GetInnerTextFromXml(resultsInnerXml, "/UnitTestResult/Output/StdOut");
+                if (string.IsNullOrWhiteSpace(errorMessage) && (outCome == "NotExecuted" || outCome == "Inconclusive"))
+                {
+                    errorMessage = MsTestHelper.GetSkipMessage(stdOut, testID);
+                }
                 var stackTrace = XmlHelper.GetInnerTextFromXml(resultsInnerXml, "/UnitTestResult/Output/StackTrace");
                 var resultFiles = XmlHelper.GetAttributeValueFromXml(resultsInnerXml, "/UnitTestResult/ResultFiles/ResultFile", "path");
                 //var osInfo = "";
@@ -366,6 +386,12 @@ namespace TestRunner.Utilities
                 {
                     if (t.ID.EndsWith("." + testID))
                     {
+                        // The user stopped the run; keep the aborted state.
+                        if (t.State == TestCaseState.Aborted)
+                        {
+                            break;
+                        }
+
                         switch (outCome)
                         {
                             /// need to add timeout as local run merg into 1 methord in the future....
@@ -401,7 +427,7 @@ namespace TestRunner.Utilities
                                 break;
                         }
 
-                        t.Duration = Convert.ToDateTime(duration);
+                        t.Duration = new DateTime(TimeSpan.Parse(duration, System.Globalization.CultureInfo.InvariantCulture).Ticks);
                         t.StartTime = Convert.ToDateTime(startTime);
                         t.EndTime = Convert.ToDateTime(endTime);
                         t.BriefErrorMessage = errorMessage.Replace("\r", "").Replace("\n", "");
@@ -411,6 +437,7 @@ namespace TestRunner.Utilities
                         t.ClientMachineName = client.ClientName;
                         t.ClientMachineInfo = string.Format("{0} {1}", client.ClientOS, client.ClientBrowser);
 
+                        TestResultHistory.Record(t);
                         break;
                     }
                 }
@@ -458,6 +485,8 @@ namespace TestRunner.Utilities
                     testCase.ErrorMessage = errorMessage;
                     testCase.ClientMachineName = client.ClientName;
                     testCase.ClientMachineInfo = string.Format("{0} {1}", client.ClientOS, client.ClientBrowser);
+                    testCase.EndTime = DateTime.Now;
+                    TestResultHistory.Record(testCase);
                     break;
                 }
             }

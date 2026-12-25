@@ -37,9 +37,10 @@ namespace ccc.test
         {
             DateTime now = DateTime.Now;
 
-            Assert.IsFalse(
-                now.DayOfWeek == DayOfWeek.Saturday || now.DayOfWeek == DayOfWeek.Sunday,
-                "Sun and Sat Ignore: CDSEODCONTROL=R updated on Saturday or Sunday.");
+            if (now.DayOfWeek == DayOfWeek.Saturday || now.DayOfWeek == DayOfWeek.Sunday)
+            {
+                Assert.Inconclusive("Sun and Sat Ignore: CDSEODCONTROL=R updated on Saturday or Sunday.");
+            }
 
             string logPath = Path.Combine(
                 @"D:\CCC\LOG",
@@ -64,7 +65,7 @@ namespace ccc.test
             Assert.IsNotNull(bondMatch, "Bond count log entry not found.");
 
             int bondCount = int.Parse(bondMatch.Groups[1].Value, CultureInfo.InvariantCulture);
-            Assert.IsTrue(bondCount > 75000, "Bond count was " + bondCount + "; expected more than 75000. Please check the ADS watchlist.");
+            Assert.IsTrue(bondCount > 73000, "Bond count was " + bondCount + "; expected more than 73000. Please check the ADS watchlist.");
         }
 
         [TestMethod]

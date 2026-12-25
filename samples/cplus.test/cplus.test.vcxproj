@@ -87,6 +87,7 @@
     <ItemGroup>
       <SslRuntimeDll Include="$(ProjectDir)..\ssl.helper\SSL\4.5.6.66\bin\*.dll" />
     </ItemGroup>
+    <Copy SourceFiles="$(ProjectDir)..\ssl.helper\bin\$(Platform)\$(Configuration)\ssl.helper.dll" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(SslRuntimeDll)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="'@(SslRuntimeDll)' != ''" />
     <Copy SourceFiles="$(ProjectDir)sslapi.cnf" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
   </Target>

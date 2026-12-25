@@ -44,6 +44,15 @@ namespace TestRunner.ViewModels
         private TcpClientHelper tcpClientHelper;
 
         /// <summary>
+        /// Set when the user stops the current test run
+        /// </summary>
+        private volatile bool stopRequested;
+
+        /// <summary>
+        /// Process of the test currently running locally
+        /// </summary>
+        private Process localTestProcess;
+        /// <summary>
         /// Initializes a new instance of the TestCasesViewModel class
         /// </summary>
         public TestCasesViewModel()
@@ -158,8 +167,18 @@ namespace TestRunner.ViewModels
         /// <summary>
         /// Create server
         /// </summary>
+        public bool IsServerCreated
+        {
+            get { return this.tcpServerHelper != null; }
+        }
+
         public void CreateServer()
         {
+            if (this.IsServerCreated)
+            {
+                return;
+            }
+
             this.tcpServerHelper = new TcpServerHelper(this.TestCasesModelICollectionView);
         }
 
@@ -167,10 +186,44 @@ namespace TestRunner.ViewModels
         /// Create client
         /// </summary>
         /// <returns>True if the client connected to the server successfully</returns>
+        public event Action ClientConnectionStateChanged;
+
+        public bool IsClientConnected
+        {
+            get { return this.tcpClientHelper != null && this.tcpClientHelper.IsConnected; }
+        }
+
+        public string ConnectedServerIPAddress
+        {
+            get { return this.IsClientConnected ? this.tcpClientHelper.ConnectedServerIPAddress : null; }
+        }
+
         public bool CreateClient()
         {
+            if (this.IsClientConnected)
+            {
+                return true;
+            }
+
+            if (this.tcpClientHelper != null)
+            {
+                this.tcpClientHelper.ConnectionStateChanged -= this.OnClientConnectionStateChanged;
+                this.tcpClientHelper.Dispose();
+            }
+
             this.tcpClientHelper = new TcpClientHelper();
-            return this.tcpClientHelper.IsConnected;
+            this.tcpClientHelper.ConnectionStateChanged += this.OnClientConnectionStateChanged;
+            this.OnClientConnectionStateChanged();
+            return this.IsClientConnected;
+        }
+
+        private void OnClientConnectionStateChanged()
+        {
+            Action handler = this.ClientConnectionStateChanged;
+            if (handler != null)
+            {
+                handler();
+            }
         }
 
         /// <summary>
@@ -342,6 +395,7 @@ namespace TestRunner.ViewModels
         {
             // Initialize vars for each scheduled run
             CurrentRerunTimes = 0;
+            this.stopRequested = false;
 
             // Other initialize work
             foreach (TestCase t in this.TestCasesModelICollectionView)
@@ -408,6 +462,59 @@ namespace TestRunner.ViewModels
                     t.RerunTimes++;
                 }
             }
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether any test is pending or running
+        /// </summary>
+        internal bool IsTestRunning
+        {
+            get
+            {
+                return this.TestCasesModel.Any(tc => tc.State == TestCaseState.Pending || tc.State == TestCaseState.Running);
+            }
+        }
+
+        /// <summary>
+        /// Stop the current test run and mark the tests that did not finish as aborted
+        /// </summary>
+        internal void StopTestRun()
+        {
+            this.stopRequested = true;
+
+            Process localProcess = this.localTestProcess;
+            List<string> busyClients = new List<string>();
+            if (localProcess == null)
+            {
+                busyClients.AddRange(this.TestCasesModel
+                    .Where(tc => tc.State == TestCaseState.Running && !string.IsNullOrEmpty(tc.ClientMachineName))
+                    .Select(tc => tc.ClientMachineName)
+                    .Distinct());
+            }
+
+            foreach (TestCase t in this.TestCasesModel)
+            {
+                if (t.State == TestCaseState.Pending || t.State == TestCaseState.Running)
+                {
+                    t.State = TestCaseState.Aborted;
+                    t.RerunCompleted = true;
+                }
+            }
+
+            if (localProcess != null)
+            {
+                ProcessHelper.KillProcessTree(localProcess);
+            }
+
+            if (this.tcpServerHelper != null)
+            {
+                foreach (string machineName in busyClients)
+                {
+                    this.tcpServerHelper.SendMessageToClientByMachineName(machineName, "STOPTEST$");
+                }
+            }
+
+            LoggerViewModel.Log("Test run was stopped by the user.", Colors.Red);
         }
 
         /// <summary>
@@ -502,7 +609,7 @@ namespace TestRunner.ViewModels
                 tm.IsTestBitsUpdated = false;
             }
 
-            while (!IsZeroScheduledTest)
+            while (!IsZeroScheduledTest && !this.stopRequested)
             {
                 try
                 {
@@ -687,7 +794,7 @@ namespace TestRunner.ViewModels
                 }
             }
 
-            if (IsZeroScheduledTest)
+            if (IsZeroScheduledTest && !this.stopRequested)
             {
                 if (AutoSendEmail == true)
                 {
@@ -785,6 +892,7 @@ namespace TestRunner.ViewModels
                 TestResultOutputFolder,
                 Environment.UserName + "_" + Environment.MachineName + " " + DateTime.Now.ToString("yyyy-MM-dd hh_mm_ss") + ".trx");
             string testApplicationPath = System.IO.Path.ChangeExtension(localTestDllUrl, ".exe");
+            string diagnosticPrefix = "skip-" + Guid.NewGuid().ToString("N");
             if (!System.IO.File.Exists(testApplicationPath))
             {
                 string assemblyName = AssemblyName.GetAssemblyName(localTestDllUrl).Name;
@@ -797,10 +905,11 @@ namespace TestRunner.ViewModels
                 string testName = tcs.ID.Substring(tcs.ID.LastIndexOf('.') + 1);
                 psi.FileName = testApplicationPath;
                 psi.Arguments = string.Format(
-                    "--filter \"Name={0}\" --report-trx --report-trx-filename \"{1}\" --results-directory \"{2}\"",
+                    "--filter \"Name={0}\" --no-ansi --diagnostic --diagnostic-output-directory \"{2}\" --diagnostic-output-fileprefix \"{3}\" --report-trx --report-trx-filename \"{1}\" --results-directory \"{2}\"",
                     testName,
                     System.IO.Path.GetFileName(resultFile),
-                    TestResultOutputFolder);
+                    TestResultOutputFolder,
+                    diagnosticPrefix);
 
                 if (System.IO.File.Exists(LocalTestSettingsUrl))
                 {
@@ -831,7 +940,12 @@ namespace TestRunner.ViewModels
                 if (e.Data != null)
                 {
                     lock (processOutput) processOutput.AppendLine(e.Data);
-                    if (this.IsCommandLineRun) Console.WriteLine(e.Data);
+                    int markerIndex = e.Data.IndexOf(MsTestHelper.LiveLogMarker, StringComparison.Ordinal);
+                    if (markerIndex >= 0)
+                    {
+                        LoggerViewModel.Log(e.Data.Substring(markerIndex + MsTestHelper.LiveLogMarker.Length));
+                    }
+                    else if (this.IsCommandLineRun) Console.WriteLine(e.Data);
                 }
             };
             myProcess.ErrorDataReceived += (sender, e) =>
@@ -844,6 +958,17 @@ namespace TestRunner.ViewModels
             };
             myProcess.Exited += (sender, e) =>
             {
+                if (this.localTestProcess == myProcess)
+                {
+                    this.localTestProcess = null;
+                }
+
+                // The user stopped the run; the test is already marked as aborted.
+                if (tcs.State == TestCaseState.Aborted)
+                {
+                    return;
+                }
+
                 // Drain redirected output before resolving the TRX path reported by the executable.
                 myProcess.WaitForExit();
                 if (!System.IO.File.Exists(resultFile))
@@ -909,8 +1034,13 @@ namespace TestRunner.ViewModels
                     tcs.ResultFiles = XmlHelper.GetAttributeValueFromTrx(resultFile, "/TestRun/Results/UnitTestResult/ResultFiles/ResultFile", "path");
                     tcs.ErrorMessage = string.IsNullOrWhiteSpace(tempErrorMessage) &&
                         (tcs.State == TestCaseState.Inconclusive || tcs.State == TestCaseState.NotExecuted)
-                        ? MsTestHelper.GetSkipMessage(processOutput.ToString(), tcs.ID.Substring(tcs.ID.LastIndexOf('.') + 1))
+                        ? MsTestHelper.GetSkipMessage(processOutput.ToString() + "\n" + tcs.StdOut, tcs.ID.Substring(tcs.ID.LastIndexOf('.') + 1))
                         : tempErrorMessage;
+                    if (string.IsNullOrWhiteSpace(tcs.ErrorMessage) &&
+                        (tcs.State == TestCaseState.NotExecuted || tcs.State == TestCaseState.Inconclusive))
+                    {
+                        tcs.ErrorMessage = MsTestHelper.GetDiagnosticSkipMessage(TestResultOutputFolder, diagnosticPrefix);
+                    }
                     tcs.ClientMachineName = Environment.MachineName;
 
                     LoggerViewModel.Log(string.Format("{0} {1} [{2}].", testID, outCome, "LocalMachine"), logColor);
@@ -924,6 +1054,7 @@ namespace TestRunner.ViewModels
 
                 tcs.BriefErrorMessage = (tcs.ErrorMessage ?? string.Empty).Replace("\r", "").Replace("\n", "");
 
+                TestResultHistory.Record(tcs);
                 RunTestPass();
             };
 
@@ -934,6 +1065,7 @@ namespace TestRunner.ViewModels
                 LoggerViewModel.Log(string.Format("Running {0} [LocalMachine].", tcs.ID));
             }
 
+            this.localTestProcess = myProcess;
             myProcess.Start();
             myProcess.BeginOutputReadLine();
             myProcess.BeginErrorReadLine();

@@ -333,3 +333,17 @@ Fixed.20111026.70.Resource should be a app level resource
 Fixed.20111026.65.there should be a place for storing system colors
 Fixed.20111026.71.press esc to exit New Test Pass View
 Fixed.20111026.72.there should be no logo icon in test pass view 
+
+2026.10
+ok.1.enhance 6 times history 
+2.command run support filter f:
+ok.3.server/client create button disabled after clicked.
+4.add chat box and config models
+5.export to excel fix
+ok.6.proerites show readonly ip/original name
+ok6.1ip should use mgmt ip not the first ip.
+7.double click server to open remote session + activeX control
+8.add release notes for each version
+9.generate zip package for each version including a sample test projects folder
+10.add a config for update check url if there's update, show update button 
+11.performance issue right tests list filter change.

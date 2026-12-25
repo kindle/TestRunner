@@ -31,14 +31,23 @@ namespace TestRunner.Utilities
         private Thread thread;
         private Encoding encoding = Encoding.UTF8;
         private NetworkStream ns;
-        private bool threadStopper;
+        private volatile bool threadStopper;
+
+        private Process currentTestProcess;
+
+        private volatile bool testStopRequested;
+        private volatile bool isConnected;
+
+        public event Action ConnectionStateChanged;
+
+        public string ConnectedServerIPAddress { get; private set; }
 
         /// <summary>
         /// Gets a value indicating whether the client successfully connected to the server
         /// </summary>
         public bool IsConnected
         {
-            get { return this.tcp != null && this.tcp.Connected; }
+            get { return this.isConnected; }
         }
 
         public TcpClientHelper()
@@ -51,6 +60,8 @@ namespace TestRunner.Utilities
                 {
                     // check ip and port are set correctly before start this!!!
                     tcp.Connect(TestCasesViewModel.ServerIPAddress, int.Parse(TestCasesViewModel.ServerPort));
+                    this.ConnectedServerIPAddress = ((System.Net.IPEndPoint)tcp.Client.RemoteEndPoint).Address.ToString();
+                    this.isConnected = true;
                     thread = new Thread(new ThreadStart(WorkerThread));
                     thread.IsBackground = true;
                     ns = tcp.GetStream();
@@ -63,12 +74,13 @@ namespace TestRunner.Utilities
                 }
                 finally
                 {
-                    if (tcp.Connected)
+                    if (this.IsConnected)
                     {
                         // client info: machinename/user/IP/OS
                         SendMessageToServer("CLIENTINFO$" + string.Join(",", 
                             Environment.MachineName, 
-                            GetClientInfo() + " " + (Environment.Is64BitOperatingSystem ? "64-bit" : "32-bit")));
+                            GetClientInfo() + " " + (Environment.Is64BitOperatingSystem ? "64-bit" : "32-bit"),
+                            SettingsHelper.GetLocalIPAddress()));
                     }
                 }
             }
@@ -114,10 +126,33 @@ namespace TestRunner.Utilities
 
         private void WorkerThread()
         {
+            try
+            {
+                this.ReceiveMessages();
+            }
+            catch (Exception ex) when (ex is IOException || ex is SocketException || ex is ObjectDisposedException)
+            {
+                if (!this.threadStopper)
+                {
+                    LoggerViewModel.Log("Server connection closed: " + ex.Message, Colors.Red);
+                }
+            }
+            finally
+            {
+                this.Disconnect();
+            }
+        }
+
+        private void ReceiveMessages()
+        {
             byte[] recvBytes;
-            threadStopper = false;
             while (!threadStopper)
             {
+                if (tcp.Client.Poll(0, SelectMode.SelectRead) && tcp.Client.Available == 0)
+                {
+                    throw new EndOfStreamException("The server closed the TCP connection.");
+                }
+
                 if (ns.DataAvailable)
                 {
                     try
@@ -153,6 +188,16 @@ namespace TestRunner.Utilities
                         {
                             LoggerViewModel.Log("Failed to start test: " + ex.Message, Colors.Red);
                             SendMessageToServer("RUNTESTERROR$" + ex.Message);
+                        }
+                    }
+                    else if (recvMsg.IndexOf("STOPTEST$") == 0)
+                    {
+                        Process runningTest = this.currentTestProcess;
+                        if (runningTest != null && !runningTest.HasExited)
+                        {
+                            this.testStopRequested = true;
+                            ProcessHelper.KillProcessTree(runningTest);
+                            LoggerViewModel.Log("Test run was stopped by the server.", Colors.Red);
                         }
                     }
                     else if (recvMsg.IndexOf("CLIENTNAME$") == 0)
@@ -320,6 +365,7 @@ namespace TestRunner.Utilities
             string resultFileName = Environment.UserName + "_" + Environment.MachineName + " " + DateTime.Now.ToString("yyyy-MM-dd hh_mm_ss") + ".trx";
             string resultFile = Path.Combine(testResultOutputFolder, resultFileName);
             string testApplicationPath = Path.ChangeExtension(TestCasesViewModel.LocalTestDllUrl, ".exe");
+            string diagnosticPrefix = "skip-" + Guid.NewGuid().ToString("N");
             if (!File.Exists(testApplicationPath))
             {
                 // A test executable may have been copied to a DLL with a different name.
@@ -332,10 +378,11 @@ namespace TestRunner.Utilities
                 string testName = id.Substring(id.LastIndexOf('.') + 1);
                 psi.FileName = testApplicationPath;
                 psi.Arguments = string.Format(
-                    "--filter \"Name={0}\" --report-trx --report-trx-filename \"{1}\" --results-directory \"{2}\"",
+                    "--filter \"Name={0}\" --no-ansi --diagnostic --diagnostic-output-directory \"{2}\" --diagnostic-output-fileprefix \"{3}\" --report-trx --report-trx-filename \"{1}\" --results-directory \"{2}\"",
                     testName,
                     resultFileName,
-                    testResultOutputFolder);
+                    testResultOutputFolder,
+                    diagnosticPrefix);
 
                 if (File.Exists(TestCasesViewModel.LocalTestSettingsUrl))
                 {
@@ -362,12 +409,34 @@ namespace TestRunner.Utilities
             StringBuilder processOutput = new StringBuilder();
             Process myProcess = new Process();
             myProcess.EnableRaisingEvents = true;
-            myProcess.OutputDataReceived += (sender, e) => { if (e.Data != null) processOutput.AppendLine(e.Data); };
+            myProcess.OutputDataReceived += (sender, e) =>
+            {
+                if (e.Data == null)
+                {
+                    return;
+                }
+
+                processOutput.AppendLine(e.Data);
+                int markerIndex = e.Data.IndexOf(MsTestHelper.LiveLogMarker, StringComparison.Ordinal);
+                if (markerIndex >= 0)
+                {
+                    string progress = e.Data.Substring(markerIndex + MsTestHelper.LiveLogMarker.Length);
+                    LoggerViewModel.Log(progress);
+                    // '$' separates server message fields.
+                    SendMessageToServer("TOSERVERMESSAGE$[" + Environment.MachineName + "] " + progress.Replace('$', ' '));
+                }
+            };
             myProcess.ErrorDataReceived += (sender, e) => { if (e.Data != null) processOutput.AppendLine(e.Data); };
             myProcess.Exited += (sender, e) =>
             {
                 try
                 {
+                    (sender as Process).WaitForExit();
+                    if (this.testStopRequested)
+                    {
+                        return;
+                    }
+
                     int exitCode = (sender as Process).ExitCode;
                     string actualResultFile = resultFile;
                     if (!File.Exists(actualResultFile))
@@ -398,7 +467,13 @@ namespace TestRunner.Utilities
                         if (XmlHelper.GetAttributeValueFromXml(resultInnerXml, "/UnitTestResult", "outcome") != "Passed" &&
                             string.IsNullOrWhiteSpace(XmlHelper.GetInnerTextFromXml(resultInnerXml, "/UnitTestResult/Output/ErrorInfo/Message")))
                         {
-                            string skipMessage = MsTestHelper.GetSkipMessage(processOutput.ToString(), id.Substring(id.LastIndexOf('.') + 1));
+                            string skipMessage = MsTestHelper.GetSkipMessage(processOutput.ToString() + "\n" +
+                                XmlHelper.GetInnerTextFromXml(resultInnerXml, "/UnitTestResult/Output/StdOut"), id.Substring(id.LastIndexOf('.') + 1));
+                            string outcome = XmlHelper.GetAttributeValueFromXml(resultInnerXml, "/UnitTestResult", "outcome");
+                            if (skipMessage.Length == 0 && (outcome == "NotExecuted" || outcome == "Inconclusive"))
+                            {
+                                skipMessage = MsTestHelper.GetDiagnosticSkipMessage(testResultOutputFolder, diagnosticPrefix);
+                            }
                             if (skipMessage.Length > 0)
                             {
                                 resultInnerXml = XmlHelper.AddErrorMessageToXml(resultInnerXml, skipMessage);
@@ -420,6 +495,8 @@ namespace TestRunner.Utilities
             };
 
             myProcess.StartInfo = psi;
+            this.testStopRequested = false;
+            this.currentTestProcess = myProcess;
             myProcess.Start();
             myProcess.BeginOutputReadLine();
             myProcess.BeginErrorReadLine();
@@ -459,7 +536,7 @@ namespace TestRunner.Utilities
 
         public void SendMessageToServer(string msg)
         {
-            if (!tcp.Connected) return;
+            if (!this.IsConnected) return;
 
             byte[] bytes = encoding.GetBytes(msg);
             try
@@ -473,6 +550,7 @@ namespace TestRunner.Utilities
             }
             catch// (Exception ex)
             {
+                this.Disconnect();
                 LoggerViewModel.Log("Can not connect to the Server, please check the following, refer to remote....!");
                 //Log(ex.Message);
             }
@@ -492,6 +570,22 @@ namespace TestRunner.Utilities
             Thread.Sleep(1000);
         }
 
+        private void Disconnect()
+        {
+            this.threadStopper = true;
+            bool wasConnected = this.isConnected;
+            this.isConnected = false;
+            this.tcp.Close();
+            if (wasConnected)
+            {
+                Action handler = this.ConnectionStateChanged;
+                if (handler != null)
+                {
+                    handler();
+                }
+            }
+        }
+
         public void Dispose()
         {
             threadStopper = true;
@@ -500,10 +594,7 @@ namespace TestRunner.Utilities
                 SendMessageToServer("DISCONNECT$");
             }
 
-            if (tcp != null)
-            {
-                tcp.Close();
-            }
+            this.Disconnect();
 
             if (thread != null && thread.IsAlive)
             {

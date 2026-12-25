@@ -29,6 +29,10 @@
                                     </Setter.Value>
                                 </Setter>
                             </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+                                <Setter Property="TextBlock.TextDecorations" Value="{x:Null}"/>
+                            </Trigger>
                         </Style.Triggers>
                     </Style>
                 </StackPanel.Resources>
@@ -36,12 +40,18 @@
                 <TextBlock Margin="5">
                     <InlineUIContainer BaselineAlignment="Center">
                         <Image Source="/Resources/TabClientExplorer.ico" Width="16" Height="16"/>
-                    </InlineUIContainer><Run Text="  "/><Hyperlink Click="CreateServerClick" ToolTip="Create a server to start testing.">New Server...</Hyperlink>
+                    </InlineUIContainer><Run Text="  "/><Hyperlink Click="CreateServerClick" ToolTip="Create a server to start testing."
+                        IsEnabled="{Binding CanCreateServer, RelativeSource={RelativeSource AncestorType=Window}}">
+                        <Run Text="{Binding ServerCreationText, Mode=OneWay, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    </Hyperlink>
                 </TextBlock>
                 <TextBlock Margin="5">
                     <InlineUIContainer BaselineAlignment="Center">
                         <Image Source="/Resources/ClientFree.ico" Width="16" Height="16"/>
-                    </InlineUIContainer><Run Text="  "/><Hyperlink Click="OpenProjectClick" ToolTip="Create a client and connect to a server to start testing.">New Client...</Hyperlink>
+                    </InlineUIContainer><Run Text="  "/><Hyperlink Click="OpenProjectClick" ToolTip="Create a client and connect to a server to start testing."
+                        IsEnabled="{Binding CanCreateClient, RelativeSource={RelativeSource AncestorType=Window}}">
+                        <Run Text="{Binding ClientCreationText, Mode=OneWay, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    </Hyperlink>
                 </TextBlock>
                 <TextBlock Margin="5">
                     <InlineUIContainer BaselineAlignment="Center">
@@ -60,7 +70,7 @@
             <StackPanel VerticalAlignment="Top" HorizontalAlignment="Stretch" Margin="10,0,20,20"
                         Visibility="{Binding RecentSectionVisibility, ElementName=Root}">
                 <TextBlock Margin="5,0,5,8" FontSize="18" FontWeight="SemiBold" Foreground="Black">Recent</TextBlock>
-                <ItemsControl x:Name="RecentTestBitsList" ItemsSource="{Binding RecentTestBits, ElementName=Root}" HorizontalContentAlignment="Stretch">
+                <ItemsControl x:Name="RecentTestBitsList" ItemsSource="{Binding VisibleRecentTestBits, ElementName=Root}" HorizontalContentAlignment="Stretch">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Margin="0,2" Padding="5,3" CornerRadius="3" HorizontalAlignment="Stretch">
@@ -108,8 +118,11 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Margin="5,8,5,0" Foreground="#6366d4" TextWrapping="NoWrap"
-                           Visibility="{Binding MoreRecentProjectsVisibility, ElementName=Root}">More ...</TextBlock>
+                <Button Margin="5,8,5,0" Padding="0" HorizontalAlignment="Left" Background="Transparent"
+                    BorderThickness="0" Foreground="#6366d4" Cursor="Hand"
+                    Content="{Binding MoreRecentProjectsText, ElementName=Root}"
+                    Visibility="{Binding MoreRecentProjectsVisibility, ElementName=Root}"
+                    Click="MoreRecentProjectsClick"/>
             </StackPanel>
             <StackPanel VerticalAlignment="Top" HorizontalAlignment="Left" Margin="10">
                 <!--<TextBlock Margin="5" FontSize="15">

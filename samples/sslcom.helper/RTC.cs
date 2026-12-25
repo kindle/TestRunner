@@ -1,43 +1,74 @@
 using SSLRecord;
 using System.Diagnostics;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Runtime.ExceptionServices;
+using System.Text;
 using System.Windows.Forms;
 
 namespace SslCom.Helper
 {
     public static class RTC
     {
-        public const string Sit = "EMEA_SIT_ERT";
-        public const string Prod = "EMEA_EAAS_ERT_BON_AD";
+        public static string Sit => ReadAdsSetting("SITFEED");
+        public static string Prod => ReadAdsSetting("PRODFEED");
 
-        private const string AdsHost = "10.167.154.38";
+        private static string AdsHost => ReadAdsSetting("ADSIP");
         private static readonly object AdsLock = new object();
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern uint GetPrivateProfileString(string section, string key, string defaultValue,
+            StringBuilder value, uint size, string filePath);
+
+        private static string ReadAdsSetting(string key)
+        {
+            string path = Path.Combine(Path.GetDirectoryName(typeof(RTC).Assembly.Location)!, "ADS.ini");
+            var value = new StringBuilder(1024);
+            if (!File.Exists(path) || GetPrivateProfileString("ADSSettings", key, "", value, (uint)value.Capacity, path) == 0)
+            {
+                throw new InvalidOperationException("Missing ADS setting " + key + " in " + path + ".");
+            }
+            return value.ToString();
+        }
 
         public static void CompareRicFids(string ric, params int[] fids)
         {
-            CompareRicFids(ric, "CCC", fids);
+            CompareRicFids(ric, ric, fids);
         }
 
-        public static void CompareRicFids(string ric, string clientSuffix, params int[] fids)
+        public static void CompareRicFids(string prodRic, string sitRic, params int[] fids)
         {
-            RunOnAds(clientSuffix, () =>
+            CompareRicFids(prodRic, sitRic, fids, null);
+        }
+
+        public static void CompareRicFids(string ric, int[] fids,
+            Func<string, string, double, bool>? comparefun, double tolerance = 0)
+        {
+            CompareRicFids(ric, ric, fids, comparefun, tolerance);
+        }
+
+        public static void CompareRicFids(string prodRic, string sitRic, int[] fids,
+            Func<string, string, double, bool>? comparefun, double tolerance = 0)
+        {
+            RunOnAds("CCC", () =>
             {
-                Dictionary<int, string> sit = GetFidValues(Sit, ric, fids);
-                Dictionary<int, string> prod = GetFidValues(Prod, ric, fids);
+                Dictionary<int, string> sit = GetFidValues(Sit, sitRic, fids);
+                Dictionary<int, string> prod = GetFidValues(Prod, prodRic, fids);
 
                 string[] differences = fids
-                    .Where(fid => sit[fid] != prod[fid])
+                    .Where(fid => !(comparefun == null ? prod[fid] == sit[fid] : comparefun(prod[fid], sit[fid], tolerance)))
                     .Select(fid => "FID " + fid + ": SIT=" + sit[fid] + "; production=" + prod[fid])
                     .ToArray();
 
-                Ensure(differences.Length == 0, ric + " differs. " + string.Join(" | ", differences));
+                string label = prodRic == sitRic ? prodRic : "production RIC " + prodRic + " / SIT RIC " + sitRic;
+                Ensure(differences.Length == 0, label + " differs. " + string.Join(" | ", differences));
             });
         }
 
-        public static void VerifyRicFid(string ric, int fid, string expectedValue, string feed = Sit, string clientSuffix = "CCC")
+        public static void VerifyRicFid(string ric, int fid, string expectedValue, string? feed = null)
         {
-            RunOnAds(clientSuffix, () =>
+            feed = feed ?? Sit;
+            RunOnAds("CCC", () =>
             {
                 string actual = GetFidValues(feed, ric, new[] { fid })[fid];
                 Ensure(
@@ -46,8 +77,9 @@ namespace SslCom.Helper
             });
         }
 
-        public static Dictionary<int, string> GetRicFids(string ric, int[] fids, string feed = Sit, string clientSuffix = "CCC")
+        public static Dictionary<int, string> GetRicFids(string ric, int[] fids, string? feed = null, string clientSuffix = "CCC")
         {
+            feed = feed ?? Sit;
             var values = new Dictionary<int, string>();
             RunOnAds(clientSuffix, () => values = GetFidValues(feed, ric, fids));
             return values;

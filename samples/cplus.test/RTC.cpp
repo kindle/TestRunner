@@ -6,8 +6,10 @@
 #include <chrono>
 #include <cstdlib>
 #include <ctime>
+#include <functional>
 #include <map>
 #include <mutex>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <vector>
@@ -53,6 +55,22 @@ namespace
         std::string path(modulePath, length);
         const std::size_t separator = path.find_last_of("\\/");
         return separator == std::string::npos ? "." : path.substr(0, separator);
+    }
+
+    std::string GetAdsSetting(const char* key, const char* legacyDefault)
+    {
+        const std::string path = GetModuleDirectory() + "\\ADS.ini";
+        if (GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+        {
+            return legacyDefault;
+        }
+
+        char value[1024]{};
+        if (GetPrivateProfileStringA("ADSSettings", key, "", value, ARRAYSIZE(value), path.c_str()) == 0)
+        {
+            throw std::runtime_error(std::string("Missing ADS setting ") + key + " in " + path + ".");
+        }
+        return value;
     }
 
     class WorkingDirectoryGuard
@@ -143,8 +161,8 @@ namespace
     class SslSubscriber
     {
     public:
-        explicit SslSubscriber(const std::string& ric, const std::string& clientSuffix = "CCC")
-            : ric_(ric)
+        explicit SslSubscriber(const std::map<int, std::string>& requestedRics, const std::string& clientSuffix = "CCC")
+            : requestedRics_(requestedRics)
         {
             WorkingDirectoryGuard workingDirectory(GetModuleDirectory());
 
@@ -162,10 +180,10 @@ namespace
 
             const std::string userName = std::string(computerName) + "-" + clientSuffix;
             char routeName[] = "ssl_sink";
-            char adsHost[] = "10.167.154.38";
+            std::string adsHost = GetAdsSetting("ADSIP", "10.167.154.38");
             channel_ = ssl_.sslSnkMount(const_cast<char*>(userName.c_str()),
                 SSL_SNK_MO_IPC_ROUTE_NAME, routeName,
-                SSL_SNK_MO_HOST_LIST, adsHost,
+                SSL_SNK_MO_HOST_LIST, adsHost.data(),
                 nullptr);
             if (channel_ < 0)
             {
@@ -224,6 +242,52 @@ namespace
             ThrowIfError();
         }
 
+        // Unlike Read, a closed item is recorded per tag and unanswered items are left unresolved.
+        // onResolved(tag, resolvedCount) runs once per item as soon as its image or close arrives.
+        void ReadBatch(const std::vector<std::pair<int, std::string>>& requests,
+            const std::vector<int>& fids, const std::function<void(int, int)>& onResolved)
+        {
+            tolerateClosed_ = true;
+            WaitUntil([this]() { return (sessionAccepted_ && serviceUp_) || !error_.empty(); }, SessionTimeoutSeconds,
+                "Timed out waiting for the ADS SSL session and service to become ready.");
+            ThrowIfError();
+
+            for (const auto& request : requests)
+            {
+                PostImageRequest(request.first, request.second, fids);
+            }
+
+            std::set<int> resolved;
+            try
+            {
+                WaitUntil([this, &requests, &resolved, &onResolved]()
+                {
+                    for (const auto& request : requests)
+                    {
+                        if (resolved.count(request.first) == 0
+                            && (imaged_.count(request.first) != 0 || closed_.count(request.first) != 0))
+                        {
+                            resolved.insert(request.first);
+                            if (onResolved)
+                            {
+                                onResolved(request.first, static_cast<int>(resolved.size()));
+                            }
+                        }
+                    }
+                    return !error_.empty() || resolved.size() == requests.size();
+                }, DataTimeoutSeconds, "Timed out waiting for RIC images from ADS.");
+            }
+            catch (const std::runtime_error&)
+            {
+            }
+            ThrowIfError();
+        }
+
+        bool IsClosed(int tag) const { return closed_.count(tag) != 0; }
+        const std::string& ClosedText(int tag) const { return closed_.at(tag); }
+        bool HasImage(int tag) const { return imaged_.count(tag) != 0; }
+        bool HasValues(int tag) const { return values_.count(tag) != 0; }
+
         const std::map<int, std::string>& Values(int tag) const
         {
             return values_.at(tag);
@@ -261,13 +325,13 @@ namespace
                 sessionAccepted_ = true;
                 break;
             case SSL_ET_SESSION_REJECTED:
-                error_ = std::string("ADS rejected the SSL session: ") + info->SessionRejected.Text;
+                error_ = std::string("ADS rejected the SSL session: ") + (info->SessionRejected.Text == nullptr ? "<none>" : info->SessionRejected.Text);
                 break;
             case SSL_ET_SESSION_DISCONNECTED:
-                error_ = std::string("ADS disconnected the SSL session: ") + info->SessionDisconnected.Text;
+                error_ = std::string("ADS disconnected the SSL session: ") + (info->SessionDisconnected.Text == nullptr ? "<none>" : info->SessionDisconnected.Text);
                 break;
             case SSL_ET_SESSION_DISMOUNT:
-                error_ = std::string("ADS dismounted the SSL session: ") + info->SessionDismount.Text;
+                error_ = std::string("ADS dismounted the SSL session: ") + (info->SessionDismount.Text == nullptr ? "<none>" : info->SessionDismount.Text);
                 break;
             case SSL_ET_ITEM_IMAGE:
             case SSL_ET_UNSOLICITED_IMAGE:
@@ -281,14 +345,17 @@ namespace
                     << ", bytes=" << info->ItemImage.DataLength;
                 lastEvent_ = eventDetails.str();
                 eventLog_.push_back(lastEvent_);
+                const int tag = static_cast<int>(info->ItemImage.ClientItemTag);
+                const auto requestedRic = requestedRics_.find(tag);
                 if (info->ItemImage.ItemType.DataFormat != SSL_DF_MARKETFEED_RECORD
                     || info->ItemImage.ItemName == nullptr
-                    || ric_ != info->ItemImage.ItemName)
+                    || requestedRic == requestedRics_.end()
+                    || requestedRic->second != info->ItemImage.ItemName)
                 {
                     break;
                 }
 
-                const int tag = static_cast<int>(info->ItemImage.ClientItemTag);
+                imaged_.insert(tag);
                 const std::map<int, std::string> fields = ParseFields(info->ItemImage.Data, info->ItemImage.DataLength);
                 for (const auto& field : fields)
                 {
@@ -300,6 +367,12 @@ namespace
                 lastEvent_ = std::string("item closed: ") + (info->ItemStatus.ItemName == nullptr ? "<null>" : info->ItemStatus.ItemName)
                     + ", state=" + std::to_string(info->ItemStatus.StateInfoCode)
                     + ", text=" + (info->ItemStatus.Text == nullptr ? "<none>" : info->ItemStatus.Text);
+                if (tolerateClosed_)
+                {
+                    closed_[static_cast<int>(info->ItemStatus.ClientItemTag)] =
+                        info->ItemStatus.Text == nullptr ? "closed" : info->ItemStatus.Text;
+                    break;
+                }
                 error_ = "ADS closed the RIC subscription: " + lastEvent_;
                 break;
             case SSL_ET_ITEM_STATUS_OK:
@@ -328,10 +401,11 @@ namespace
 
         void PostImageRequest(int tag, const std::string& feed, const std::vector<int>& fids)
         {
+            const std::string& ric = requestedRics_.at(tag);
             SSL_EVENT_INFO event{};
             std::vector<short> shortFids(fids.begin(), fids.end());
             event.PartialImageReq.ServiceName = const_cast<char*>(feed.c_str());
-            event.PartialImageReq.ItemName = const_cast<char*>(ric_.c_str());
+            event.PartialImageReq.ItemName = const_cast<char*>(ric.c_str());
             event.PartialImageReq.RequestType = SSL_RT_NORMAL;
             event.PartialImageReq.PriorityClass = 1;
             event.PartialImageReq.PriorityCount = 1;
@@ -343,7 +417,7 @@ namespace
             const int result = ssl_.sslPostEvent(channel_, SSL_ET_PARTIAL_IMAGE_REQ, &event);
             if (result != 0)
             {
-                throw std::runtime_error(GetSslError(channel_, "Unable to request " + ric_ + " from " + feed));
+                throw std::runtime_error(GetSslError(channel_, "Unable to request " + ric + " from " + feed));
             }
         }
 
@@ -389,7 +463,7 @@ namespace
 
         SSL_INTERFACE_TYPE ssl_{};
         int channel_ = -1;
-        std::string ric_;
+        std::map<int, std::string> requestedRics_;
         std::string error_;
         std::string lastEvent_ = "none";
         std::vector<std::string> eventLog_;
@@ -397,19 +471,23 @@ namespace
         bool serviceUp_ = false;
         std::map<int, std::vector<int>> requestedFids_;
         std::map<int, std::map<int, std::string>> values_;
+        bool tolerateClosed_ = false;
+        std::set<int> imaged_;
+        std::map<int, std::string> closed_;
     };
 
     std::map<int, std::string> ReadValues(const std::string& feed, const std::string& ric, const std::vector<int>& fids, int tag, const std::string& clientSuffix)
     {
         std::lock_guard<std::mutex> lock(AdsLock());
-        SslSubscriber subscriber(ric, clientSuffix);
+        SslSubscriber subscriber({ { tag, ric } }, clientSuffix);
         subscriber.SetRequestedFids(tag, fids);
         subscriber.Read({ { tag, feed } });
         return subscriber.Values(tag);
     }
 
     std::string FormatDifferences(const std::string& ric, const std::vector<int>& fids,
-        const std::map<int, std::string>& sit, const std::map<int, std::string>& prod)
+        const std::map<int, std::string>& sit, const std::map<int, std::string>& prod,
+        RtcCompareCallback comparefun = nullptr, double tolerance = 0)
     {
         std::ostringstream message;
         message << ric << " differs. ";
@@ -418,7 +496,18 @@ namespace
         {
             const auto sitValue = sit.find(fid);
             const auto prodValue = prod.find(fid);
-            if (sitValue == sit.end() || prodValue == prod.end() || sitValue->second == prodValue->second)
+            if (sitValue == sit.end() || prodValue == prod.end())
+            {
+                continue;
+            }
+
+            const int equal = comparefun == nullptr ? (prodValue->second == sitValue->second ? 1 : 0)
+                : comparefun(prodValue->second.c_str(), sitValue->second.c_str(), tolerance);
+            if (equal != 0 && equal != 1)
+            {
+                throw std::runtime_error("FID comparison callback failed.");
+            }
+            if (equal == 1)
             {
                 continue;
             }
@@ -436,31 +525,107 @@ namespace
 
 namespace RTC
 {
-    void CompareRicFids(const std::string& ric, std::initializer_list<int> fids)
+    void CompareRicFids(const std::string& ric, std::initializer_list<int> fids, RtcCompareCallback comparefun, double tolerance)
+    {
+        CompareRicFids(ric, std::vector<int>(fids), comparefun, tolerance);
+    }
+
+    void CompareRicFids(const std::string& ric, const std::vector<int>& fids, RtcCompareCallback comparefun, double tolerance)
+    {
+        CompareRicFids(ric, ric, fids, comparefun, tolerance);
+    }
+
+    void CompareRicFids(const std::string& prodRic, const std::string& sitRic, std::initializer_list<int> fids, RtcCompareCallback comparefun, double tolerance)
+    {
+        CompareRicFids(prodRic, sitRic, std::vector<int>(fids), comparefun, tolerance);
+    }
+
+    void CompareRicFids(const std::string& prodRic, const std::string& sitRic, const std::vector<int>& fids, RtcCompareCallback comparefun, double tolerance)
     {
         if (fids.size() == 0)
         {
             throw std::invalid_argument("At least one FID must be specified.");
         }
 
-        const std::vector<int> requestedFids(fids);
-        std::lock_guard<std::mutex> lock(AdsLock());
-        SslSubscriber subscriber(ric);
-        subscriber.SetRequestedFids(SitTag, requestedFids);
-        subscriber.SetRequestedFids(ProdTag, requestedFids);
-        subscriber.Read({ { SitTag, Sit }, { ProdTag, Prod } });
+        std::map<int, std::string> sitValues;
+        std::map<int, std::string> prodValues;
+        {
+            std::lock_guard<std::mutex> lock(AdsLock());
+            const std::string sitFeed = GetAdsSetting("SITFEED", Sit);
+            const std::string prodFeed = GetAdsSetting("PRODFEED", Prod);
+            SslSubscriber subscriber({ { SitTag, sitRic }, { ProdTag, prodRic } });
+            subscriber.SetRequestedFids(SitTag, fids);
+            subscriber.SetRequestedFids(ProdTag, fids);
+            subscriber.Read({ { SitTag, sitFeed }, { ProdTag, prodFeed } });
+            sitValues = subscriber.Values(SitTag);
+            prodValues = subscriber.Values(ProdTag);
+        }
 
-        const std::string differences = FormatDifferences(ric, requestedFids,
-            subscriber.Values(SitTag), subscriber.Values(ProdTag));
-        if (differences != ric + " differs. ")
+        const std::string label = prodRic == sitRic ? prodRic : "production RIC " + prodRic + " / SIT RIC " + sitRic;
+        const std::string differences = FormatDifferences(label, fids,
+            sitValues, prodValues, comparefun, tolerance);
+        if (differences != label + " differs. ")
         {
             throw std::runtime_error(differences);
         }
     }
 
-    void VerifyRicFid(const std::string& ric, int fid, const std::string& expectedValue, const std::string& feed, const std::string& clientSuffix)
+    void ReadRics(const std::string& feed, const std::vector<std::string>& rics,
+        const std::vector<int>& fids, RtcRecordCallback callback, RtcProgressCallback progress)
     {
-        const auto values = ReadValues(feed, ric, { fid }, SitTag, clientSuffix);
+        if (rics.empty())
+        {
+            return;
+        }
+        if (fids.empty() || callback == nullptr)
+        {
+            throw std::invalid_argument("At least one FID and a callback must be specified.");
+        }
+
+        std::map<int, std::string> requested;
+        std::vector<std::pair<int, std::string>> requests;
+        for (std::size_t i = 0; i < rics.size(); ++i)
+        {
+            const int tag = static_cast<int>(i) + 1;
+            requested[tag] = rics[i];
+            requests.emplace_back(tag, feed);
+        }
+
+        std::lock_guard<std::mutex> lock(AdsLock());
+        SslSubscriber subscriber(requested);
+        subscriber.ReadBatch(requests, fids, [&](int tag, int resolved)
+        {
+            if (progress != nullptr)
+            {
+                progress(requested.at(tag).c_str(), resolved, static_cast<int>(requests.size()));
+            }
+        });
+
+        for (const auto& request : requested)
+        {
+            const int tag = request.first;
+            const char* ric = request.second.c_str();
+            if (subscriber.IsClosed(tag))
+            {
+                callback(ric, RTC_RECORD_CLOSED, 0, subscriber.ClosedText(tag).c_str());
+            }
+            else if (subscriber.HasValues(tag))
+            {
+                for (const auto& field : subscriber.Values(tag))
+                {
+                    callback(ric, RTC_RECORD_FIELD, field.first, field.second.c_str());
+                }
+            }
+            else
+            {
+                callback(ric, subscriber.HasImage(tag) ? RTC_RECORD_EMPTY : RTC_RECORD_NO_RESPONSE, 0, "");
+            }
+        }
+    }
+
+    void VerifyRicFid(const std::string& ric, int fid, const std::string& expectedValue, const std::string& feed)
+    {
+        const auto values = ReadValues(feed, ric, { fid }, SitTag, "CCC");
         const auto actual = values.find(fid);
         if (actual == values.end() || actual->second != expectedValue)
         {

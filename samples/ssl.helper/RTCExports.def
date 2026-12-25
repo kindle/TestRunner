@@ -1,0 +1,8 @@
+LIBRARY "ssl.helper.dll"
+EXPORTS
+    RtcVerifyRicFid
+    RtcCompareRicFids
+    RtcCompareRicFidsBetweenRics
+    RtcCompareRicFidsWithComparer
+    RtcCompareRicFidsBetweenRicsWithComparer
+    RtcReadRics

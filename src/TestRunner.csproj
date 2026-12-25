@@ -28,7 +28,7 @@
     <UpdateRequired>false</UpdateRequired>
     <MapFileExtensions>true</MapFileExtensions>
     <ApplicationRevision>37</ApplicationRevision>
-    <ApplicationVersion>1.0.19</ApplicationVersion>
+    <ApplicationVersion>1.0.91</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <PublishWizardCompleted>true</PublishWizardCompleted>
     <BootstrapperEnabled>true</BootstrapperEnabled>
@@ -122,6 +122,7 @@
     </Reference>
     <Reference Include="System.DirectoryServices" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Security" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml">
       <Private>False</Private>
@@ -170,6 +171,7 @@
     <Compile Include="Utilities\TestMachineTreeViewHelper.cs" />
     <Compile Include="Utilities\SettingsHelper.cs" />
     <Compile Include="Utilities\OfficeHelper.cs" />
+    <Compile Include="Utilities\TestResultHistory.cs" />
     <Compile Include="Utilities\FuzzyQueryHelper.cs" />
     <Compile Include="Utilities\CopyHelper.cs" />
     <Compile Include="Utilities\ObservableCollectionWrapper.cs" />
@@ -184,7 +186,9 @@
     <Compile Include="ValueConverters\BooleanToVisibilityValueConverter.cs" />
     <Compile Include="ValueConverters\ColorToSolidColorBrushValueConverter.cs" />
     <Compile Include="ValueConverters\StringToVisibilityValueConverter.cs" />
+    <Compile Include="Utilities\ProcessHelper.cs" />
     <Compile Include="ValueConverters\IntToStringValueConverter.cs" />
+    <Compile Include="ValueConverters\RowNumberValueConverter.cs" />
     <Compile Include="ValueConverters\StringToBitmapImageValueConverter.cs" />
     <Compile Include="ViewModels\TrxViewModel.cs" />
     <Compile Include="ViewModels\LoggerViewModel.cs" />

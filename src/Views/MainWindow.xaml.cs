@@ -37,6 +37,30 @@ namespace TestRunner.Views
 
         private StartPage startPage;
 
+        public bool CanCreateServer
+        {
+            get { return !this.testCasesViewModel.IsServerCreated; }
+        }
+
+        public string ServerCreationText
+        {
+            get { return this.CanCreateServer ? "New Server..." : "New Server... (Running)"; }
+        }
+
+        public bool CanCreateClient
+        {
+            get { return !this.testCasesViewModel.IsClientConnected; }
+        }
+
+        public string ClientCreationText
+        {
+            get
+            {
+                return this.CanCreateClient ? "New Client..." :
+                    string.Format("New Client... (connected to {0})", this.testCasesViewModel.ConnectedServerIPAddress);
+            }
+        }
+
         /// <summary>
         /// Gets or sets Client Explorer tab visibility
         /// </summary>
@@ -79,6 +103,7 @@ namespace TestRunner.Views
         public MainWindow()
         {
             this.InitializeComponent();
+            this.testCasesViewModel.ClientConnectionStateChanged += this.UpdateClientConnectionState;
             //MessageBox.Show(Regex.IsMatch("Congratulations, your request has been sent! Your service number is SS XX-XXX-XXX-XXX",
             //                              @"^Congratulations, your request has been sent! Your service number is SS ([A-Z]){2}(-(([A-Z]){3})){3}$")
             //                    .ToString());
@@ -772,6 +797,37 @@ namespace TestRunner.Views
         {
             this.ShowOutput();
             this.testCasesViewModel.CreateServer();
+            this.OnPropertyChanged("CanCreateServer");
+            this.OnPropertyChanged("ServerCreationText");
+        }
+
+        private void UpdateClientConnectionState()
+        {
+            if (!this.Dispatcher.CheckAccess())
+            {
+                this.Dispatcher.BeginInvoke(new Action(this.UpdateClientConnectionState));
+                return;
+            }
+
+            this.OnPropertyChanged("CanCreateClient");
+            this.OnPropertyChanged("ClientCreationText");
+        }
+
+        private void TestMenuSubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            this.StopTestMenuItem.IsEnabled = this.testCasesViewModel.IsTestRunning;
+        }
+
+        private void StopTestRun(object sender, RoutedEventArgs e)
+        {
+            if (MessageBox.Show(
+                    "Are you sure to stop the test running?",
+                    "Stop",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question) == MessageBoxResult.Yes)
+            {
+                this.testCasesViewModel.StopTestRun();
+            }
         }
 
         private void CreateClient(object sender, RoutedEventArgs e)
@@ -848,6 +904,39 @@ namespace TestRunner.Views
             }
         }
 
+        /// <summary>
+        /// Persist remote desktop domain, user name and port as the user edits them
+        /// </summary>
+        private void ConfigConnectionChanged(object sender, TextChangedEventArgs e)
+        {
+            // Ignore changes caused by selecting another machine; only save what the user types.
+            if (((UIElement)sender).IsKeyboardFocusWithin)
+            {
+                this.SaveConnectionSettings();
+            }
+        }
+
+        private void ConfigPasswordChanged(object sender, RoutedEventArgs e)
+        {
+            if (((UIElement)sender).IsKeyboardFocusWithin)
+            {
+                this.SaveConnectionSettings();
+            }
+        }
+
+        private void SaveConnectionSettings()
+        {
+            var machine = this.ConfigExplorerGrid.DataContext as TestMachine;
+            if (machine != null)
+            {
+                machine.Domain = this.ConfigDomain.Text;
+                machine.UserName = this.ConfigUserName.Text;
+                machine.RdpPort = this.ConfigRdpPort.Text;
+                machine.Password = this.ConfigPassword.Password;
+                TestMachineTreeViewHelper.SaveConnectionSettings(machine.Name, machine.Domain, machine.UserName, machine.RdpPort, machine.Password);
+            }
+        }
+
         private void About(object sender, RoutedEventArgs e)
         {
             About about = new About();
@@ -883,9 +972,23 @@ namespace TestRunner.Views
 
             var machine = SelectedItem.Tag == "Machine" ? SelectedItem : null;
             this.ConfigExplorerGrid.DataContext = machine;
+            this.ConfigPassword.Password = machine == null ? string.Empty : machine.Password ?? string.Empty;
             this.ConfigExplorerGrid.Visibility = machine != null ? Visibility.Visible : Visibility.Collapsed;
+        }
 
-            this.AddClientMonitorTab();
+        private void TestMachineMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            var machine = ((FrameworkElement)sender).DataContext as TestMachine;
+            if (e.ClickCount == 2 && machine != null && machine.Tag == "Machine")
+            {
+                this.AddClientMonitorTab();
+
+                // A newly created tab has no layout/window handle until rendered, which the ActiveX control needs.
+                this.Dispatcher.BeginInvoke(
+                    DispatcherPriority.Loaded,
+                    (Action)(() => this.cm.RemoteMachineByName(machine)));
+                e.Handled = true;
+            }
         }
 
         /// <summary>
@@ -895,7 +998,7 @@ namespace TestRunner.Views
         /// <param name="e"></param>
         private void ShowRemoteDesktop(object sender, RoutedEventArgs e)
         {
-            cm.RemoteMachineByName(SelectedMachineName);
+            cm.RemoteMachineByName(this.TestMachinesTreeView.SelectedItem as TestMachine);
         }
 
         /// <summary>

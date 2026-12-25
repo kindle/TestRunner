@@ -66,6 +66,8 @@ namespace TestRunner.Models
         /// </summary>
         private string displayName;
 
+        private string ipAddress;
+
         /// <summary>
         /// Gets or sets machine display name
         /// </summary>
@@ -82,6 +84,64 @@ namespace TestRunner.Models
                 this.OnPropertyChanged("DisplayName");
                 this.OnPropertyChanged("TreeName");
             }
+        }
+
+        public string IPAddress
+        {
+            get
+            {
+                return this.ipAddress;
+            }
+
+            set
+            {
+                this.ipAddress = value;
+                this.OnPropertyChanged("IPAddress");
+            }
+        }
+
+        private string domain;
+
+        private string userName;
+
+        private string password;
+
+        private string rdpPort;
+
+        /// <summary>
+        /// Gets or sets the remote desktop logon domain
+        /// </summary>
+        public string Domain
+        {
+            get { return this.domain; }
+            set { this.domain = value; this.OnPropertyChanged("Domain"); }
+        }
+
+        /// <summary>
+        /// Gets or sets the remote desktop logon user name
+        /// </summary>
+        public string UserName
+        {
+            get { return this.userName; }
+            set { this.userName = value; this.OnPropertyChanged("UserName"); }
+        }
+
+        /// <summary>
+        /// Gets or sets the remote desktop logon password
+        /// </summary>
+        public string Password
+        {
+            get { return this.password; }
+            set { this.password = value; this.OnPropertyChanged("Password"); }
+        }
+
+        /// <summary>
+        /// Gets or sets the remote desktop port, empty to detect it automatically
+        /// </summary>
+        public string RdpPort
+        {
+            get { return this.rdpPort; }
+            set { this.rdpPort = value; this.OnPropertyChanged("RdpPort"); }
         }
 
         /// <summary>

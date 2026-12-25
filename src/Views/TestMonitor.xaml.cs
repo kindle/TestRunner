@@ -19,6 +19,9 @@ namespace TestRunner.Views
     /// </summary>
     public partial class TestMonitor : UserControl
     {
+        private string sortProperty;
+
+        private ListSortDirection sortDirection;
         /// <summary>
         /// Register routed event
         /// </summary>
@@ -93,11 +96,42 @@ namespace TestRunner.Views
             OfficeHelper.SendMail(testPassList.ItemsSource as ICollectionView, -1);
         }
 
-        private void Sort(object sender, MouseButtonEventArgs e)
+        private void ColumnHeaderClick(object sender, RoutedEventArgs e)
         {
-            var column = (sender as TextBlock).Text;
-            //this.testCasesViewModel.Sort(column);
-            //this.TestCasesModelScheduledICollectionView
+            GridViewColumnHeader header = e.OriginalSource as GridViewColumnHeader;
+            if (header == null || header.Column == null)
+            {
+                return;
+            }
+
+            string property = this.GetSortProperty(header.Column);
+            if (property == null)
+            {
+                return;
+            }
+
+            ListSortDirection direction = this.sortProperty == property && this.sortDirection == ListSortDirection.Ascending
+                ? ListSortDirection.Descending
+                : ListSortDirection.Ascending;
+
+            this.sortProperty = property;
+            this.sortDirection = direction;
+            testPassList.Items.SortDescriptions.Clear();
+            testPassList.Items.SortDescriptions.Add(new SortDescription(property, direction));
+        }
+
+        private string GetSortProperty(GridViewColumn column)
+        {
+            if (column == this.ResultColumn) return "State";
+            if (column == this.NameColumn) return "Name";
+            if (column == this.RerunColumn) return "RerunTimes";
+            if (column == this.ClientColumn) return "ClientMachineName";
+            if (column == this.ClientInfoColumn) return "ClientMachineInfo";
+            if (column == this.DurationColumn) return "Duration";
+            if (column == this.StartTimeColumn) return "StartTime";
+            if (column == this.EndTimeColumn) return "EndTime";
+            if (column == this.ErrorMessageColumn) return "BriefErrorMessage";
+            return null;
         }
     }
 }

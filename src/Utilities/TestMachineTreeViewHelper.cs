@@ -6,9 +6,12 @@
 
 namespace TestRunner.Utilities
 {
+    using System;
     using System.Collections.Generic;
     using System.IO;
     using System.IO.IsolatedStorage;
+    using System.Security.Cryptography;
+    using System.Text;
     using TestRunner.ViewModels;
     
     /// <summary>
@@ -25,6 +28,13 @@ namespace TestRunner.Utilities
         /// Isolated file name for machine display names, one "name\tdisplayName" per line
         /// </summary>
         private const string IsolatedFileNameForDisplayNames = "TestMachineDisplayNames";
+
+        private const string IsolatedFileNameForIPAddresses = "TestMachineIPAddresses";
+
+        /// <summary>
+        /// Isolated file name for remote desktop settings, one "name\tdomain\tuser\tport\tprotectedPassword" per line
+        /// </summary>
+        private const string IsolatedFileNameForConnectionSettings = "TestMachineConnectionSettings";
 
         /// <summary>
         /// Load display names keyed by machine name
@@ -85,6 +95,167 @@ namespace TestRunner.Utilities
                         writer.WriteLine(pair.Key + "\t" + pair.Value);
                     }
                 }
+            }
+        }
+
+        public static Dictionary<string, string> LoadIPAddresses()
+        {
+            var result = new Dictionary<string, string>();
+
+            using (IsolatedStorageFile isf = IsolatedStorageFile.GetUserStoreForDomain())
+            {
+                if (isf.FileExists(IsolatedFileNameForIPAddresses))
+                {
+                    using (IsolatedStorageFileStream rawStream = isf.OpenFile(IsolatedFileNameForIPAddresses, FileMode.Open))
+                    using (var reader = new StreamReader(rawStream))
+                    {
+                        string line;
+                        while ((line = reader.ReadLine()) != null)
+                        {
+                            int separator = line.IndexOf('\t');
+                            if (separator > 0)
+                            {
+                                result[line.Substring(0, separator)] = line.Substring(separator + 1);
+                            }
+                        }
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        public static void SaveIPAddress(string machineName, string ipAddress)
+        {
+            var ipAddresses = LoadIPAddresses();
+            if (string.IsNullOrEmpty(ipAddress))
+            {
+                ipAddresses.Remove(machineName);
+            }
+            else
+            {
+                ipAddresses[machineName] = ipAddress;
+            }
+
+            using (IsolatedStorageFile isf = IsolatedStorageFile.GetUserStoreForDomain())
+            using (IsolatedStorageFileStream rawStream = isf.CreateFile(IsolatedFileNameForIPAddresses))
+            using (var writer = new StreamWriter(rawStream))
+            {
+                foreach (var pair in ipAddresses)
+                {
+                    writer.WriteLine(pair.Key + "\t" + pair.Value);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Load remote desktop settings keyed by machine name, as [domain, user name, port, password]
+        /// </summary>
+        public static Dictionary<string, string[]> LoadConnectionSettings()
+        {
+            var result = new Dictionary<string, string[]>();
+            foreach (var pair in LoadConnectionLines())
+            {
+                result[pair.Key] = new[] { pair.Value[0], pair.Value[1], pair.Value[2], UnprotectPassword(pair.Value[3]) };
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Save remote desktop settings for a machine, the password is stored encrypted for the current Windows user
+        /// </summary>
+        public static void SaveConnectionSettings(string machineName, string domain, string userName, string port, string password)
+        {
+            var lines = LoadConnectionLines();
+            domain = CleanValue(domain);
+            userName = CleanValue(userName);
+            port = CleanValue(port);
+            password = password ?? string.Empty;
+
+            if (domain.Length == 0 && userName.Length == 0 && port.Length == 0 && password.Length == 0)
+            {
+                lines.Remove(machineName);
+            }
+            else
+            {
+                lines[machineName] = new[] { domain, userName, port, ProtectPassword(password) };
+            }
+
+            using (IsolatedStorageFile isf = IsolatedStorageFile.GetUserStoreForDomain())
+            using (IsolatedStorageFileStream rawStream = isf.CreateFile(IsolatedFileNameForConnectionSettings))
+            using (var writer = new StreamWriter(rawStream))
+            {
+                foreach (var pair in lines)
+                {
+                    writer.WriteLine(pair.Key + "\t" + string.Join("\t", pair.Value));
+                }
+            }
+        }
+
+        private static Dictionary<string, string[]> LoadConnectionLines()
+        {
+            var result = new Dictionary<string, string[]>();
+
+            using (IsolatedStorageFile isf = IsolatedStorageFile.GetUserStoreForDomain())
+            {
+                if (isf.FileExists(IsolatedFileNameForConnectionSettings))
+                {
+                    using (IsolatedStorageFileStream rawStream = isf.OpenFile(IsolatedFileNameForConnectionSettings, FileMode.Open))
+                    using (var reader = new StreamReader(rawStream))
+                    {
+                        string line;
+                        while ((line = reader.ReadLine()) != null)
+                        {
+                            var parts = line.Split('\t');
+                            if (parts.Length == 5 && parts[0].Length > 0)
+                            {
+                                result[parts[0]] = new[] { parts[1], parts[2], parts[3], parts[4] };
+                            }
+                        }
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        private static string CleanValue(string value)
+        {
+            return (value ?? string.Empty).Replace("\t", string.Empty).Replace("\r", string.Empty).Replace("\n", string.Empty).Trim();
+        }
+
+        private static string ProtectPassword(string password)
+        {
+            if (password.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            byte[] protectedBytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(password), null, DataProtectionScope.CurrentUser);
+            return Convert.ToBase64String(protectedBytes);
+        }
+
+        private static string UnprotectPassword(string protectedPassword)
+        {
+            if (protectedPassword.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            try
+            {
+                return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(protectedPassword), null, DataProtectionScope.CurrentUser));
+            }
+            catch (Exception ex)
+            {
+                // Stored by another Windows user or corrupted: the user has to enter it again.
+                if (ex is CryptographicException || ex is FormatException)
+                {
+                    return string.Empty;
+                }
+
+                throw;
             }
         }
 
@@ -166,6 +337,7 @@ namespace TestRunner.Utilities
             }
 
             SaveDisplayName(machineName, string.Empty);
+            SaveConnectionSettings(machineName, string.Empty, string.Empty, string.Empty, string.Empty);
         }
 
         /// <summary>

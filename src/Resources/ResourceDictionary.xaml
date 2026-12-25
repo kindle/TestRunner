@@ -7,6 +7,7 @@
     <vc:BooleanToColorValueConverter x:Key="BooleanToColorConverter"></vc:BooleanToColorValueConverter>
     <vc:ColorToSolidColorBrushValueConverter x:Key="ColorToSolidColorBrushConverter"></vc:ColorToSolidColorBrushValueConverter>
     <vc:BooleanToVisibilityValueConverter x:Key="BooleanToVisibilityConverter"></vc:BooleanToVisibilityValueConverter>
+    <vc:RowNumberValueConverter x:Key="RowNumberConverter"></vc:RowNumberValueConverter>
     <!--Sytles-->
     <!--TreeView-->
     <LinearGradientBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" EndPoint="0,1" StartPoint="0,0">

@@ -21,11 +21,28 @@ namespace TestRunner.ViewModels
         {
             ClientsModel = new ObservableCollectionWrapper<TestMachine>();
             var displayNames = TestMachineTreeViewHelper.LoadDisplayNames();
+            var ipAddresses = TestMachineTreeViewHelper.LoadIPAddresses();
+            var connectionSettings = TestMachineTreeViewHelper.LoadConnectionSettings();
             foreach (var testMachine in TestMachineTreeViewHelper.LoadSettings())
             {
                 string displayName;
+                string ipAddress;
+                string[] connection;
                 displayNames.TryGetValue(testMachine, out displayName);
-                ClientsModel.Add(new TestMachine() { Name = testMachine, DisplayName = displayName, Tag = "Machine", State = TestMachineState.Disconnected });
+                ipAddresses.TryGetValue(testMachine, out ipAddress);
+                connectionSettings.TryGetValue(testMachine, out connection);
+                ClientsModel.Add(new TestMachine()
+                {
+                    Name = testMachine,
+                    DisplayName = displayName,
+                    IPAddress = ipAddress,
+                    Domain = connection == null ? null : connection[0],
+                    UserName = connection == null ? null : connection[1],
+                    RdpPort = connection == null ? null : connection[2],
+                    Password = connection == null ? null : connection[3],
+                    Tag = "Machine",
+                    State = TestMachineState.Disconnected
+                });
             }
 
             this.TestMachinesModel = new ObservableCollectionWrapper<TestMachine>

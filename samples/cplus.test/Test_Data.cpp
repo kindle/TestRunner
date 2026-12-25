@@ -66,7 +66,7 @@ namespace cplustest
         {
             try
             {
-                RTC::VerifyRicFid("0#EURBONDS", 800, "0#EURSECBONDS", RTC::Prod, "SYC");
+                RTC::VerifyRicFid("0#EURBONDS", 800, "0#EURSECBONDS", RTC::Prod);
             }
             catch (const std::exception& error)
             {
@@ -84,7 +84,7 @@ namespace cplustest
         {
             try
             {
-                RTC::VerifyRicFid("0#EURMESBONDS", 800, "0#BBVAEURM1", RTC::Prod, "SYC");
+                RTC::VerifyRicFid("0#EURMESBONDS", 800, "0#BBVAEURM1", RTC::Prod);
             }
             catch (const std::exception& error)
             {

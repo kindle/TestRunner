@@ -5,6 +5,7 @@
 //-------------------------------------------------------------------------------------------------
 
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
@@ -27,6 +28,9 @@ namespace TestRunner.Views
     /// </summary>
     public partial class StartPage : UserControl, INotifyPropertyChanged
     {
+        private const int RecentProjectsPreviewCount = 3;
+        private bool showAllRecentProjects;
+
         /// <summary>
         /// Register routed event for load tests
         /// </summary>
@@ -79,8 +83,9 @@ namespace TestRunner.Views
         {
             this.RecentTestBits = new ObservableCollection<RecentTestBit>(
                 SettingsHelper.LoadRecentTestBitPaths()
-                    .Select(path => new RecentTestBit(Path.GetFileName(path), path))
-                    .Take(5));
+                    .Select(path => new RecentTestBit(Path.GetFileName(path), path)));
+            this.VisibleRecentTestBits = new ObservableCollection<RecentTestBit>(
+                this.RecentTestBits.Take(RecentProjectsPreviewCount));
 
             this.InitializeComponent();
             var r = new Random();
@@ -88,6 +93,8 @@ namespace TestRunner.Views
         }
 
         public ObservableCollection<RecentTestBit> RecentTestBits { get; private set; }
+
+        public ObservableCollection<RecentTestBit> VisibleRecentTestBits { get; private set; }
 
         public event PropertyChangedEventHandler PropertyChanged;
 
@@ -98,7 +105,12 @@ namespace TestRunner.Views
 
         public Visibility MoreRecentProjectsVisibility
         {
-            get { return this.RecentTestBits != null && this.RecentTestBits.Count >= 5 ? Visibility.Visible : Visibility.Collapsed; }
+            get { return this.RecentTestBits != null && this.RecentTestBits.Count > RecentProjectsPreviewCount ? Visibility.Visible : Visibility.Collapsed; }
+        }
+
+        public string MoreRecentProjectsText
+        {
+            get { return this.showAllRecentProjects ? "Show less" : "More ..."; }
         }
 
         public void AddRecentTestBit(string path)
@@ -112,15 +124,31 @@ namespace TestRunner.Views
             }
 
             this.RecentTestBits.Insert(0, new RecentTestBit(Path.GetFileName(fullPath), fullPath));
-            while (this.RecentTestBits.Count > 5)
-            {
-                this.RecentTestBits.RemoveAt(this.RecentTestBits.Count - 1);
-            }
 
             SettingsHelper.SaveRecentTestBitPaths(this.RecentTestBits.Select(item => item.Path));
-            this.RecentTestBitsList.Items.Refresh();
+            this.RefreshVisibleRecentTestBits();
             this.OnPropertyChanged("RecentSectionVisibility");
             this.OnPropertyChanged("MoreRecentProjectsVisibility");
+        }
+
+        private void MoreRecentProjectsClick(object sender, RoutedEventArgs e)
+        {
+            this.showAllRecentProjects = !this.showAllRecentProjects;
+            this.RefreshVisibleRecentTestBits();
+            this.OnPropertyChanged("MoreRecentProjectsText");
+            this.OnPropertyChanged("MoreRecentProjectsVisibility");
+        }
+
+        private void RefreshVisibleRecentTestBits()
+        {
+            this.VisibleRecentTestBits.Clear();
+            IEnumerable<RecentTestBit> items = this.showAllRecentProjects
+                ? this.RecentTestBits
+                : this.RecentTestBits.Take(RecentProjectsPreviewCount);
+            foreach (RecentTestBit item in items)
+            {
+                this.VisibleRecentTestBits.Add(item);
+            }
         }
 
         private void OnPropertyChanged(string propertyName)
@@ -269,6 +297,7 @@ namespace TestRunner.Views
 
             this.RecentTestBits.Remove(recentTestBit);
             SettingsHelper.SaveRecentTestBitPaths(this.RecentTestBits.Select(item => item.Path));
+            this.RefreshVisibleRecentTestBits();
             this.OnPropertyChanged("RecentSectionVisibility");
             this.OnPropertyChanged("MoreRecentProjectsVisibility");
         }

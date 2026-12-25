@@ -12,6 +12,7 @@ namespace TestRunner.Utilities
     using System.Linq;
     using System.Net.Mail;
     using System.Text;
+    using System.Globalization;
 
     //using Microsoft.Office.Interop.Excel;
     using TestRunner.Models;
@@ -531,12 +532,13 @@ namespace TestRunner.Utilities
             strbd.AppendLine("        </tr>");
 		
             strbd.AppendLine("        <tr>");
-            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 64px; border-style: none solid solid solid;\">Rerun</td>");
+            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 30px; border-style: none solid solid solid;\">Id</td>");
+            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 64px; border-style: none solid solid none;\">Rerun</td>");
             strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 64px; border-style: none solid solid none;\">Priority</td>");
-            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"text-align: left; width: 800px; border-style: none solid solid none;\">Test Name</td>");
+            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"text-align: left; width: 760px; border-style: none solid solid none;\">Test Name</td>");
             strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 145px; border-style: none solid solid none;\">Owner</td>");
             strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 145px; border-style: none solid solid none;\">Result</td>");
-            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 64px; border-style: none solid solid none;\">Test Machine</td>");
+            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 104px; white-space: nowrap; border-style: none solid solid none;\">Test Machine</td>");
             strbd.AppendLine("            <td class=\"rColHeadStyle\" colspan=\"6\" style=\"width: 204px; border-style: none solid solid none;\">Performance</td>");
             strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 80px; border-style: none solid solid none;\">Duration</td>");
 
@@ -565,14 +567,16 @@ namespace TestRunner.Utilities
             //strbd.AppendLine("            </td>");
             strbd.AppendLine("        </tr>");
 
+            int testId = 0;
             foreach (TestCase tc in trxICollectionView)
             {
                 strbd.AppendLine("        <tr bgcolor=\"White\">");
 
 
-                strbd.AppendLine("            <td class=\"rColDataFirstStyle\" style=\"width: 64px;\">" + (tc.RerunTimes > 0 ? tc.RerunTimes.ToString() : "") + "</td>");
+                strbd.AppendLine("            <td class=\"rColDataFirstStyle\" style=\"width: 30px;\">" + (++testId) + "</td>");
+                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 64px;\">" + (tc.RerunTimes > 0 ? tc.RerunTimes.ToString() : "") + "</td>");
                 strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 64px;\">" + tc.Priority + "</td>");
-                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"text-align: left; width: 800px;\">" + tc.Name + "</td>");
+                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"text-align: left; width: 760px;\">" + tc.Name + "</td>");
                 strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 145px;\">" + tc.Owner + "</td>");
                 if (tc.State == TestCaseState.Passed)
                 {
@@ -582,7 +586,7 @@ namespace TestRunner.Utilities
                 {
                     strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 145px; color: #FE5815;\">" + tc.State + "</td>");
                 }
-                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 145px;\">" + tc.ClientMachineName + "</td>");
+                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 145px; white-space: nowrap;\">" + tc.ClientMachineName + "</td>");
                 strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 34px; font-size: 13px; background-color: #808080;\">" + "N" + "</td>");
                 strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 34px; font-size: 13px; background-color: #808080;\">" + "N" + "</td>");
                 strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 34px; font-size: 13px; background-color: #808080;\">" + "N" + "</td>");
@@ -642,7 +646,7 @@ namespace TestRunner.Utilities
                 if (tc.State!= TestCaseState.Passed)
                 {
                     strbd.AppendLine("        <tr>");
-                    strbd.AppendLine("            <td class=\"rColErrorFirstStyle\">");
+                    strbd.AppendLine("            <td class=\"rColErrorFirstStyle\" colspan=\"2\">");
                     strbd.AppendLine("                ");
                     strbd.AppendLine("            </td>");
                     strbd.AppendLine("            <td class=\"rColErrorSecondStyle\" colspan=\"12\">");
@@ -769,8 +773,6 @@ namespace TestRunner.Utilities
         {
             List<TestCase> trxICollectionView = GetSortedList(originalTrxICollectionView);
 
-            int rowIndex = 0;
-            
             string logPath = String.Format("{0}\\{1}{2}", AppDomain.CurrentDomain.BaseDirectory, String.Format("{0:yyyyMM}", "testfoo"), "logfilename");
             
             var strbd = new StringBuilder();
@@ -963,25 +965,28 @@ namespace TestRunner.Utilities
             strbd.AppendLine("        </tr>");
 
             strbd.AppendLine("        <tr>");
-            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 64px; border-style: none solid solid solid;\">Rerun</td>");
+            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 30px; border-style: none solid solid solid;\">Id</td>");
+            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 64px; border-style: none solid solid none;\">Rerun</td>");
             strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 64px; border-style: none solid solid none;\">Priority</td>");
-            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"text-align: left; width: 800px; border-style: none solid solid none;\">Test Name</td>");
+            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"text-align: left; width: 760px; border-style: none solid solid none;\">Test Name</td>");
             strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 145px; border-style: none solid solid none;\">Owner</td>");
             strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 145px; border-style: none solid solid none;\">Result</td>");
-            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 64px; border-style: none solid solid none;\">Test Machine</td>");
+            strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 104px; white-space: nowrap; border-style: none solid solid none;\">Test Machine</td>");
             strbd.AppendLine("            <td class=\"rColHeadStyle\" colspan=\"6\" style=\"width: 204px; border-style: none solid solid none;\">Performance</td>");
             strbd.AppendLine("            <td class=\"rColHeadStyle\" style=\"width: 80px; border-style: none solid solid none;\">Duration</td>");
 
             strbd.AppendLine("        </tr>");
 
+            int testId = 0;
             foreach (TestCase tc in trxICollectionView)
             {
                 strbd.AppendLine("        <tr bgcolor=\"White\">");
 
 
-                strbd.AppendLine("            <td class=\"rColDataFirstStyle\" style=\"width: 64px;\">" + (tc.RerunTimes > 0 ? tc.RerunTimes.ToString() : "") + "</td>");
+                strbd.AppendLine("            <td class=\"rColDataFirstStyle\" style=\"width: 30px;\">" + (++testId) + "</td>");
+                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 64px;\">" + (tc.RerunTimes > 0 ? tc.RerunTimes.ToString() : "") + "</td>");
                 strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 64px;\">" + tc.Priority + "</td>");
-                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"text-align: left; width: 800px;\">" + tc.Name + "</td>");
+                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"text-align: left; width: 760px;\">" + tc.Name + "</td>");
                 strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 145px;\">" + tc.Owner + "</td>");
                 if (tc.State == TestCaseState.Passed)
                 {
@@ -989,7 +994,7 @@ namespace TestRunner.Utilities
                 }
                 else
                 {
-                    if(tc.State == TestCaseState.Timeout)
+                    if(tc.State == TestCaseState.Timeout || tc.State == TestCaseState.NotExecuted)
                     {
                         strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 145px; color: #00B0F0;\">" + tc.State + "</td>");    
                     }
@@ -1002,23 +1007,25 @@ namespace TestRunner.Utilities
                         strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 145px; color: #FE5815;\">" + tc.State + "</td>");    
                     }
                 }
-                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 145px;\">" + tc.ClientMachineName + "</td>");
-                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 34px; font-size: 13px; background-color: #BFBFBF; color:#FFFFFF;\">" + "N" + "</td>");
-                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 34px; font-size: 13px; background-color: #BFBFBF; color:#FFFFFF;\">" + "N" + "</td>");
-                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 34px; font-size: 13px; background-color: #BFBFBF; color:#FFFFFF;\">" + "N" + "</td>");
-                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 34px; font-size: 13px; background-color: #BFBFBF; color:#FFFFFF;\">" + "N" + "</td>");
-                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 34px; font-size: 13px; background-color: #BFBFBF; color:#FFFFFF;\">" + "N" + "</td>");
-                if (tc.State == TestCaseState.Passed)
+                strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 145px; white-space: nowrap;\">" + tc.ClientMachineName + "</td>");
+                List<TestCaseState> results = TestResultHistory.GetResults(tc);
+                List<DateTime> resultEndTimes = TestResultHistory.GetResultEndTimes(tc);
+                List<string> resultErrors = TestResultHistory.GetResultErrors(tc);
+                for (int historyIndex = 0; historyIndex < 6; historyIndex++)
                 {
-                    strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 34px; font-size: 13px; background-color: #77BB44; color:#FFFFFF;\">" + "P" + "</td>");
-                }
-                else if (tc.State == TestCaseState.Inconclusive)
-                {
-                    strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 34px; font-size: 13px; background-color: #FFFFCC; color:#FFFFFF;\">" + "I" + "</td>");
-                }
-                else
-                {
-                    strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 34px; font-size: 13px; background-color: #FE5815; color:#FFFFFF;\">" + "F" + "</td>");
+                    int resultIndex = historyIndex - (6 - results.Count);
+                    string marker = resultIndex < 0 ? "&nbsp;" : results[resultIndex] == TestCaseState.Passed ? "P"
+                        : results[resultIndex] == TestCaseState.Failed ? "F" : "N";
+                    string color = resultIndex < 0 ? "#BFBFBF" : results[resultIndex] == TestCaseState.Passed ? "#77BB44"
+                        : results[resultIndex] == TestCaseState.NotExecuted ? "#00B0F0" : "#FE5815";
+                    string markerContent = marker;
+                    if (resultIndex >= 0)
+                    {
+                        string executedAt = resultEndTimes[resultIndex].ToLocalTime().ToString("ddd_yyyy-MM-dd_HH:mm:ss", CultureInfo.InvariantCulture);
+                        string anchor = executedAt.Replace(" ", "\u00A0");
+                        markerContent = "<a href=\"#" + anchor + "\" name=\"" + anchor + "\" title=\"" + executedAt + (marker == "P" || resultErrors[resultIndex].Length == 0 ? "" : "&#10;" + System.Net.WebUtility.HtmlEncode(resultErrors[resultIndex])) + "\" style=\"color:#FFFFFF; text-decoration:none;\">" + marker + "</a>";
+                    }
+                    strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 34px; font-size: 13px; background-color: " + color + "; color:#FFFFFF;\">" + markerContent + "</td>");
                 }
                 strbd.AppendLine("            <td class=\"rColDataOtherStyle\" style=\"width: 80px;\">" + string.Format("{0:mm:ss.fff}", tc.Duration) + "</td>");
 
@@ -1026,7 +1033,7 @@ namespace TestRunner.Utilities
                 if (tc.State != TestCaseState.Passed)
                 {
                     strbd.AppendLine("        <tr>");
-                    strbd.AppendLine("            <td class=\"rColErrorFirstStyle\">");
+                    strbd.AppendLine("            <td class=\"rColErrorFirstStyle\" colspan=\"2\">");
                     strbd.AppendLine("                ");
                     strbd.AppendLine("            </td>");
                     strbd.AppendLine("            <td class=\"rColErrorSecondStyle\" colspan=\"12\">");

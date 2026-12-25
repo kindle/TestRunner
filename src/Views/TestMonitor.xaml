@@ -20,8 +20,7 @@
             <RowDefinition></RowDefinition>
         </Grid.RowDefinitions>
         <Grid.Resources>
-            <vc:StringToBitmapImageValueConverter x:Key="StringToBitmapImageConverter"></vc:StringToBitmapImageValueConverter>
-        </Grid.Resources>
+            <vc:StringToBitmapImageValueConverter x:Key="StringToBitmapImageConverter"></vc:StringToBitmapImageValueConverter>        </Grid.Resources>
         <Grid.CommandBindings>
             <CommandBinding Command="{StaticResource ViewTestResultsDetailsForTestMonitorCommand}" Executed="ViewTestResultsDetailsForTestMonitorExecute"></CommandBinding>
         </Grid.CommandBindings>
@@ -37,7 +36,12 @@
             </Button>
             <Button Click="SendMail">Send Mail</Button>
         </StackPanel>
-        <ListView x:Name="testPassList" Grid.Row="1" ItemsSource="{Binding TestCasesModelScheduledICollectionView}" MouseDoubleClick="TestPassListMouseDoubleClick">
+        <ListView x:Name="testPassList" Grid.Row="1" ItemsSource="{Binding TestCasesModelScheduledICollectionView}" AlternationCount="2147483647" MouseDoubleClick="TestPassListMouseDoubleClick" GridViewColumnHeader.Click="ColumnHeaderClick">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="{x:Type ListViewItem}">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                </Style>
+            </ListView.ItemContainerStyle>
             <ListView.View>
                 <GridView>
                     <GridViewColumn>
@@ -52,7 +56,14 @@
                             </DataTemplate>
                         </GridViewColumn.CellTemplate>
                     </GridViewColumn>
-                    <GridViewColumn Header="Result" Width="100">
+                    <GridViewColumn Header="Id" Width="30">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding RelativeSource={RelativeSource AncestorType=ListViewItem}, Path=(ItemsControl.AlternationIndex), Converter={StaticResource RowNumberConverter}}" HorizontalAlignment="Center"></TextBlock>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="Result" Width="100" x:Name="ResultColumn">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal">
@@ -65,7 +76,7 @@
                     <GridViewColumn Width="350" x:Name="NameColumn">
                         <GridViewColumn.HeaderTemplate>
                             <DataTemplate>
-                                <TextBlock MouseDown="Sort" Text="Name" Width="{Binding ElementName=NameColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
+                                <TextBlock Text="Name" Width="{Binding ElementName=NameColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
                             </DataTemplate>
                         </GridViewColumn.HeaderTemplate>
                         <GridViewColumn.CellTemplate>
@@ -77,7 +88,7 @@
                     <GridViewColumn Width="50" x:Name="RerunColumn">
                         <GridViewColumn.HeaderTemplate>
                             <DataTemplate>
-                                <TextBlock MouseDown="Sort" Text="Rerun" Width="{Binding ElementName=RerunColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
+                                <TextBlock Text="Rerun" Width="{Binding ElementName=RerunColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
                             </DataTemplate>
                         </GridViewColumn.HeaderTemplate>
                         <GridViewColumn.CellTemplate>
@@ -89,7 +100,7 @@
                     <GridViewColumn Width="120" x:Name="ClientColumn">
                         <GridViewColumn.HeaderTemplate>
                             <DataTemplate>
-                                <TextBlock MouseDown="Sort" Text="Client" Width="{Binding ElementName=ClientColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
+                                <TextBlock Text="Client" Width="{Binding ElementName=ClientColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
                             </DataTemplate>
                         </GridViewColumn.HeaderTemplate>
                         <GridViewColumn.CellTemplate>
@@ -101,7 +112,7 @@
                     <GridViewColumn Width="250" x:Name="ClientInfoColumn">
                         <GridViewColumn.HeaderTemplate>
                             <DataTemplate>
-                                <TextBlock MouseDown="Sort" Text="ClientInfo" Width="{Binding ElementName=ClientInfoColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
+                                <TextBlock Text="ClientInfo" Width="{Binding ElementName=ClientInfoColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
                             </DataTemplate>
                         </GridViewColumn.HeaderTemplate>
                         <GridViewColumn.CellTemplate>
@@ -113,7 +124,7 @@
                     <GridViewColumn Width="80" Header="Duration" x:Name="DurationColumn">
                         <GridViewColumn.HeaderTemplate>
                             <DataTemplate>
-                                <TextBlock MouseDown="Sort" Text="Duration" Width="{Binding ElementName=DurationColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
+                                <TextBlock Text="Duration" Width="{Binding ElementName=DurationColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
                             </DataTemplate>
                         </GridViewColumn.HeaderTemplate>
                         <GridViewColumn.CellTemplate>
@@ -125,7 +136,7 @@
                     <GridViewColumn Width="100" x:Name="StartTimeColumn">
                         <GridViewColumn.HeaderTemplate>
                             <DataTemplate>
-                                <TextBlock MouseDown="Sort" Text="Start Time" Width="{Binding ElementName=StartTimeColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
+                                <TextBlock Text="Start Time" Width="{Binding ElementName=StartTimeColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
                             </DataTemplate>
                         </GridViewColumn.HeaderTemplate>
                         <GridViewColumn.CellTemplate>
@@ -137,7 +148,7 @@
                     <GridViewColumn Width="100" Header="End Time" x:Name="EndTimeColumn">
                         <GridViewColumn.HeaderTemplate>
                             <DataTemplate>
-                                <TextBlock MouseDown="Sort" Text="End Time" Width="{Binding ElementName=EndTimeColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
+                                <TextBlock Text="End Time" Width="{Binding ElementName=EndTimeColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
                             </DataTemplate>
                         </GridViewColumn.HeaderTemplate>
                         <GridViewColumn.CellTemplate>
@@ -149,7 +160,7 @@
                     <GridViewColumn x:Name="ErrorMessageColumn">
                         <GridViewColumn.HeaderTemplate>
                             <DataTemplate>
-                                <TextBlock MouseDown="Sort" Text="Error Message" Width="{Binding ElementName=ErrorMessageColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
+                                <TextBlock Text="Error Message" Width="{Binding ElementName=ErrorMessageColumn, Path=Width}" Margin="5,0,0,0"></TextBlock>
                             </DataTemplate>
                         </GridViewColumn.HeaderTemplate>
                         <GridViewColumn.CellTemplate>

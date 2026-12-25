@@ -13,6 +13,8 @@ namespace TestRunner.Utilities
     using System.IO.IsolatedStorage;
     using System.Linq;
     using System.Net;
+    using System.Net.NetworkInformation;
+    using System.Net.Sockets;
     
     using TestRunner.ViewModels;
 
@@ -411,9 +413,20 @@ namespace TestRunner.Utilities
 
         public static IPAddress GetLocalIPAddress()
         {
-            if (!System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable())
+            if (!NetworkInterface.GetIsNetworkAvailable())
             {
                 return null;
+            }
+
+            var managementAddress = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(adapter => string.Equals(adapter.Name, "MGMT", StringComparison.OrdinalIgnoreCase)
+                    && adapter.OperationalStatus == OperationalStatus.Up)
+                .SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses)
+                .Select(address => address.Address)
+                .FirstOrDefault(address => address.AddressFamily == AddressFamily.InterNetwork);
+            if (managementAddress != null)
+            {
+                return managementAddress;
             }
 
             IPHostEntry host = Dns.GetHostEntry(Dns.GetHostName()); 

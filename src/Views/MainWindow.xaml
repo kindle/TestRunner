@@ -100,9 +100,13 @@
                 </MenuItem>
                 <MenuItem Header="Tool Group 2"></MenuItem>-->
             </MenuItem>
-            <MenuItem Header="Te_st">
-                <MenuItem Header="Create Server" Click="CreateServer"></MenuItem>
-                <MenuItem Header="Create Client" Click="CreateClient"></MenuItem>
+            <MenuItem Header="Te_st" SubmenuOpened="TestMenuSubmenuOpened">
+                <MenuItem Header="Create Server" Click="CreateServer"
+                          IsEnabled="{Binding CanCreateServer, RelativeSource={RelativeSource AncestorType=Window}}"></MenuItem>
+                <MenuItem Header="Create Client" Click="CreateClient"
+                          IsEnabled="{Binding CanCreateClient, RelativeSource={RelativeSource AncestorType=Window}}"></MenuItem>
+                <Separator />
+                <MenuItem x:Name="StopTestMenuItem" Header="Stop" Click="StopTestRun" IsEnabled="False"></MenuItem>
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="About Test Runner" Click="About" />
@@ -182,11 +186,12 @@
                                 <MenuItem Header="Remove machine" Click="RemoveMachine"/>
                                 <Separator/>
                                 <MenuItem Header="Full screen"/>
+                                <MenuItem Header="Properties" Click="MenuItemConfigExplorerClick"/>
                             </ContextMenu>
                         </TreeView.Resources>
                         <TreeView.ItemTemplate>
                             <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                                <StackPanel Orientation="Horizontal">
+                                <StackPanel Orientation="Horizontal" MouseLeftButtonDown="TestMachineMouseLeftButtonDown">
                                     <CheckBox IsChecked="{Binding IsChecked}" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="0,0,3,0"></CheckBox>
                                     <Image Height="18" Source="{Binding State, Converter={StaticResource StringToBitmapImageConverter}, ConverterParameter=ClientTreeView}"></Image>
                                     <TextBlock Text="{Binding TreeName}" Margin="5,0,5,0" VerticalAlignment="Center"></TextBlock>
@@ -253,6 +258,7 @@
                         <ListView x:Name="TestListView" Grid.Row="1" BorderThickness="0"
                                   Width="{Binding TestCaseContainer.Width}" 
                                   ItemsSource="{Binding TestCasesModelICollectionView}" 
+                                  AlternationCount="2147483647"
                                   SelectionChanged="TestListViewSelectionChanged">
                             <ListView.Resources>
                                 <Style TargetType="{x:Type TextBlock}">
@@ -260,6 +266,7 @@
                                 </Style>
                                 <Style TargetType="{x:Type ListViewItem}">
                                     <Setter Property="IsSelected" Value="{Binding Path=IsChecked}"></Setter>
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                 </Style>
                             </ListView.Resources>
                             <ListView.View>
@@ -273,6 +280,13 @@
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
                                                 <CheckBox Click="ToggleSingleCheckBoxClick" HorizontalAlignment="Stretch" IsChecked="{Binding IsChecked}" Visibility="{Binding Ignore, Converter={StaticResource BooleanToVisibilityConverter}}"></CheckBox>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Header="Id" Width="30">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding RelativeSource={RelativeSource AncestorType=ListViewItem}, Path=(ItemsControl.AlternationIndex), Converter={StaticResource RowNumberConverter}}" HorizontalAlignment="Center"></TextBlock>
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
@@ -387,10 +401,15 @@
                     </Grid.RowDefinitions>
                     <DockPanel Background="{StaticResource TabItemTitleBackgroundBrushKey}" Grid.Row="0">
                         <TextBlock Margin="3, 3, 5, 3" Foreground="White" DockPanel.Dock="Right">X</TextBlock>
-                        <TextBlock Margin="3, 3, 0, 3" Foreground="White" DockPanel.Dock="Left">Config Explorer</TextBlock>
+                        <TextBlock Margin="3, 3, 0, 3" Foreground="White" DockPanel.Dock="Left">Properties</TextBlock>
                     </DockPanel>
                     <Grid x:Name="ConfigExplorerGrid" Grid.Row="1" Margin="5" VerticalAlignment="Top" Visibility="Collapsed" DataContext="{x:Null}">
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="auto"></RowDefinition>
+                            <RowDefinition Height="auto"></RowDefinition>
+                            <RowDefinition Height="auto"></RowDefinition>
+                            <RowDefinition Height="auto"></RowDefinition>
+                            <RowDefinition Height="auto"></RowDefinition>
                             <RowDefinition Height="auto"></RowDefinition>
                             <RowDefinition Height="auto"></RowDefinition>
                         </Grid.RowDefinitions>
@@ -402,6 +421,16 @@
                         <TextBox Grid.Row="0" Grid.Column="1" Margin="0,3" Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}" TextChanged="ConfigDisplayNameChanged" />
                         <TextBlock Grid.Row="1" Grid.Column="0" Text="Server Name" Margin="0,3,10,3" VerticalAlignment="Center" />
                         <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" Text="{Binding Name, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" />
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Server IP" Margin="0,3,10,3" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Margin="0,3" IsReadOnly="True" BorderThickness="0" TextWrapping="Wrap" Text="{Binding IPAddress, Mode=OneWay}" />
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="User Name" Margin="0,3,10,3" VerticalAlignment="Center" />
+                        <TextBox x:Name="ConfigUserName" Grid.Row="3" Grid.Column="1" Margin="0,3" Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}" TextChanged="ConfigConnectionChanged" />
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="Password" Margin="0,3,10,3" VerticalAlignment="Center" />
+                        <PasswordBox x:Name="ConfigPassword" Grid.Row="4" Grid.Column="1" Margin="0,3" PasswordChanged="ConfigPasswordChanged" />
+                        <TextBlock Grid.Row="5" Grid.Column="0" Text="RDP Port" Margin="0,3,10,3" VerticalAlignment="Center" />
+                        <TextBox x:Name="ConfigRdpPort" Grid.Row="5" Grid.Column="1" Margin="0,3" ToolTip="Leave empty to detect automatically (5616, then 3389)" Text="{Binding RdpPort, UpdateSourceTrigger=PropertyChanged}" TextChanged="ConfigConnectionChanged" />
+                        <TextBlock Grid.Row="6" Grid.Column="0" Text="Domain" Margin="0,3,10,3" VerticalAlignment="Center" />
+                        <TextBox x:Name="ConfigDomain" Grid.Row="6" Grid.Column="1" Margin="0,3" Text="{Binding Domain, UpdateSourceTrigger=PropertyChanged}" TextChanged="ConfigConnectionChanged" />
                     </Grid>
                 </Grid>
             </TabItem>

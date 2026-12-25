@@ -18,6 +18,11 @@ namespace TestRunner.Utilities
     internal class MsTestHelper
     {
         /// <summary>
+        /// Test host output lines starting with this prefix are shown live in the log viewer
+        /// </summary>
+        public const string LiveLogMarker = "[TPMS-LOG] ";
+
+        /// <summary>
         /// Get the reason a test was skipped or inconclusive from the test host console output; the TRX does not record it
         /// </summary>
         /// <param name="output">Console output of the test host</param>
@@ -48,7 +53,33 @@ namespace TestRunner.Utilities
                 break;
             }
 
-            return Regex.Replace(message.ToString().Trim(), @"^Assert\.Inconclusive failed\.\s*", string.Empty);
+            string reason = message.ToString().Trim();
+            if (reason.Length == 0)
+            {
+                reason = Regex.Match(output ?? string.Empty, @"(?m)^[ \t]*(Assert\.\w+[^\r\n]*)").Groups[1].Value.Trim();
+                if (reason.Length == 0)
+                {
+                    reason = Regex.Match(output ?? string.Empty, @"(?m)^[ \t]*(Ignored:[^\r\n]*)").Groups[1].Value.Trim();
+                }
+            }
+            return reason.StartsWith("Ignored:", System.StringComparison.Ordinal)
+                ? "Assert.Inconclusive failed. " + reason : reason;
+        }
+
+        public static string GetDiagnosticSkipMessage(string directory, string prefix)
+        {
+            try
+            {
+                foreach (string path in Directory.GetFiles(directory, prefix + "*.diag"))
+                {
+                    string message = Regex.Match(File.ReadAllText(path),
+                        @"TrxExceptionProperty \{ Message = (.*?), StackTrace =", RegexOptions.Singleline).Groups[1].Value.Trim();
+                    if (message.Length > 0) return message;
+                }
+            }
+            catch (IOException) { }
+            catch (System.UnauthorizedAccessException) { }
+            return string.Empty;
         }
 
         /// <summary>
