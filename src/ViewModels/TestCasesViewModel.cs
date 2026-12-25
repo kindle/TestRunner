@@ -893,13 +893,25 @@ namespace TestRunner.ViewModels
                 Environment.UserName + "_" + Environment.MachineName + " " + DateTime.Now.ToString("yyyy-MM-dd hh_mm_ss") + ".trx");
             string testApplicationPath = System.IO.Path.ChangeExtension(localTestDllUrl, ".exe");
             string diagnosticPrefix = "skip-" + Guid.NewGuid().ToString("N");
-            if (!System.IO.File.Exists(testApplicationPath))
+            bool isPythonTest = PythonTestProject.IsPythonProject(localTestDllUrl);
+            NativeTestAssembly nativeTests = isPythonTest ? null : NativeTestAssembly.Open(localTestDllUrl);
+            if (!isPythonTest && nativeTests == null && !System.IO.File.Exists(testApplicationPath))
             {
                 string assemblyName = AssemblyName.GetAssemblyName(localTestDllUrl).Name;
                 testApplicationPath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(localTestDllUrl), assemblyName + ".exe");
             }
 
-            if (System.IO.File.Exists(testApplicationPath))
+            if (isPythonTest)
+            {
+                // Several Python tests can finish within one second, so the time alone does not make the name unique.
+                resultFile = System.IO.Path.ChangeExtension(resultFile, Guid.NewGuid().ToString("N") + ".trx");
+                PythonTestProject.ConfigureRun(psi, localTestDllUrl, tcs.ID, resultFile);
+            }
+            else if (nativeTests != null)
+            {
+                nativeTests.ConfigureRun(psi, tcs.ID, resultFile, LocalTestSettingsUrl);
+            }
+            else if (System.IO.File.Exists(testApplicationPath))
             {
                 // Use the same test host as client runs; the ADS COM connection fails under VSTest.
                 string testName = tcs.ID.Substring(tcs.ID.LastIndexOf('.') + 1);
@@ -1076,6 +1088,8 @@ namespace TestRunner.ViewModels
         /// </summary>
         internal void LoadAssembly()
         {
+            // Do not keep the previous tests when loading fails.
+            testMembers = new List<DiscoveredTestMember>();
             testMembers = TestAssemblyDiscovery.Load(LocalTestDllUrl);
         }
 

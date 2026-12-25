@@ -178,11 +178,12 @@ namespace TestRunner.Utilities
 
                     if (recvMsg.IndexOf("RUNTEST$") == 0)
                     {
-                        string[] recvStr = recvMsg.Split('$');
+                        // A parametrized Python test ID can contain '$'.
+                        string testId = recvMsg.Substring("RUNTEST$".Length);
                         try
                         {
-                            this.RunTestCase(recvStr[1]);
-                            LoggerViewModel.Log("Start execution: " + recvStr[1]);
+                            this.RunTestCase(testId);
+                            LoggerViewModel.Log("Start execution: " + testId);
                         }
                         catch (Exception ex)
                         {
@@ -366,14 +367,26 @@ namespace TestRunner.Utilities
             string resultFile = Path.Combine(testResultOutputFolder, resultFileName);
             string testApplicationPath = Path.ChangeExtension(TestCasesViewModel.LocalTestDllUrl, ".exe");
             string diagnosticPrefix = "skip-" + Guid.NewGuid().ToString("N");
-            if (!File.Exists(testApplicationPath))
+            bool isPythonTest = PythonTestProject.IsPythonProject(TestCasesViewModel.LocalTestDllUrl);
+            NativeTestAssembly nativeTests = isPythonTest ? null : NativeTestAssembly.Open(TestCasesViewModel.LocalTestDllUrl);
+            if (!isPythonTest && nativeTests == null && !File.Exists(testApplicationPath))
             {
                 // A test executable may have been copied to a DLL with a different name.
                 string assemblyName = AssemblyName.GetAssemblyName(TestCasesViewModel.LocalTestDllUrl).Name;
                 testApplicationPath = Path.Combine(Path.GetDirectoryName(TestCasesViewModel.LocalTestDllUrl), assemblyName + ".exe");
             }
 
-            if (File.Exists(testApplicationPath))
+            if (isPythonTest)
+            {
+                // Several Python tests can finish within one second, so the time alone does not make the name unique.
+                resultFile = Path.ChangeExtension(resultFile, Guid.NewGuid().ToString("N") + ".trx");
+                PythonTestProject.ConfigureRun(psi, TestCasesViewModel.LocalTestDllUrl, id, resultFile);
+            }
+            else if (nativeTests != null)
+            {
+                nativeTests.ConfigureRun(psi, id, resultFile, TestCasesViewModel.LocalTestSettingsUrl);
+            }
+            else if (File.Exists(testApplicationPath))
             {
                 string testName = id.Substring(id.LastIndexOf('.') + 1);
                 psi.FileName = testApplicationPath;

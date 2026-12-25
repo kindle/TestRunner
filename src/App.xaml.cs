@@ -232,11 +232,11 @@ namespace TestRunner
 
         private static void PrintHelp()
         {
-            Console.WriteLine("Usage: TestRunner.exe --config <config.ini> --test-bits <test-assembly.dll>");
+            Console.WriteLine("Usage: TestRunner.exe --config <config.ini> --test-bits <test-assembly.dll | pytest.ini>");
             Console.WriteLine();
             Console.WriteLine("Run all non-ignored tests from one assembly locally. Option order does not matter.");
             Console.WriteLine("  --config, -c <path>       INI file; [RunSettings] AutoSendEmail controls report email.");
-            Console.WriteLine("  --test-bits, -t <path>    Test assembly path (for example, ccc.test.dll).");
+            Console.WriteLine("  --test-bits, -t <path>    Test assembly or Python project path (for example, ccc.test.dll or pytest.ini).");
             Console.WriteLine("  c:<path> and t:<path>     Short aliases are also supported.");
             Console.WriteLine("  ?, --help                 Show this help.");
             Console.WriteLine();

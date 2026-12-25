@@ -305,8 +305,16 @@ namespace TestRunner.Views
                     LoggerViewModel.Log(string.Format("Loading assembly {0}...", dllFileName));
                 }));
 
-                this.testCasesViewModel.LoadAssembly();
-                
+                string loadError = null;
+                try
+                {
+                    this.testCasesViewModel.LoadAssembly();
+                }
+                catch (InvalidOperationException ex) when (PythonTestProject.IsPythonProject(TestCasesViewModel.LocalTestDllUrl))
+                {
+                    // For example Python or pytest is missing, or a test file cannot be imported.
+                    loadError = ex.Message;
+                }
 
                 this.priorityContainer.Dispatcher.Invoke(DispatcherPriority.Normal, (Action)(() =>
                 {
@@ -348,6 +356,13 @@ namespace TestRunner.Views
 
                 this.statusBarText.Dispatcher.Invoke(DispatcherPriority.Normal, (Action)(() =>
                 {
+                    if (loadError != null)
+                    {
+                        this.statusBarText.Text = string.Format("Failed to load {0}. See the log for details.", dllFileName);
+                        LoggerViewModel.Log(loadError, System.Windows.Media.Colors.Red);
+                        return;
+                    }
+
                     this.statusBarText.Text = "Ready";
                     LoggerViewModel.Log(string.Format("Load assembly {0} completed.", dllFileName));
 

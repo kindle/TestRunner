@@ -384,7 +384,11 @@ namespace TestRunner.Utilities
                 // update server test case state
                 foreach (TestCase t in this._testCasesModelICollectionView)
                 {
-                    if (t.ID.EndsWith("." + testID))
+                    // Test names repeat across the files of a Python project, so use the test this client is running.
+                    bool isResultOfTest = PythonTestProject.IsPythonProject(TestCasesViewModel.SourceTestDllUrl)
+                        ? t.State == TestCaseState.Running && t.ClientMachineName == client.ClientName
+                        : t.ID.EndsWith("." + testID);
+                    if (isResultOfTest)
                     {
                         // The user stopped the run; keep the aborted state.
                         if (t.State == TestCaseState.Aborted)

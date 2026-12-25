@@ -347,3 +347,15 @@ ok6.1ip should use mgmt ip not the first ip.
 9.generate zip package for each version including a sample test projects folder
 10.add a config for update check url if there's update, show update button 
 11.performance issue right tests list filter change.
+
+2026.12.25
+1.how to make it common for different languages:
+  C# tests: Use dotnet test --logger trx.
+  C++ tests: Use vstest.console.exe with the appropriate C++ test framework.
+  Python tests: Use pytest with a TRX reporting plugin.
+
+2.how to support python 
+Install pytest and the plugin:
+  pip install pytest pytest-trx
+Run Python tests:
+  pytest --trx-report=TestResults.trx

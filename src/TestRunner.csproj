@@ -28,7 +28,7 @@
     <UpdateRequired>false</UpdateRequired>
     <MapFileExtensions>true</MapFileExtensions>
     <ApplicationRevision>37</ApplicationRevision>
-    <ApplicationVersion>1.0.91</ApplicationVersion>
+    <ApplicationVersion>1.0.99</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <PublishWizardCompleted>true</PublishWizardCompleted>
     <BootstrapperEnabled>true</BootstrapperEnabled>
@@ -167,6 +167,8 @@
     <Compile Include="Models\TestPassTemplate.cs" />
     <Compile Include="Models\TestPassTemplatesModel.cs" />
     <Compile Include="Utilities\MsTestHelper.cs" />
+    <Compile Include="Utilities\NativeTestAssembly.cs" />
+    <Compile Include="Utilities\PythonTestProject.cs" />
     <Compile Include="Utilities\TestAssemblyDiscovery.cs" />
     <Compile Include="Utilities\TestMachineTreeViewHelper.cs" />
     <Compile Include="Utilities\SettingsHelper.cs" />
@@ -333,6 +335,11 @@
     </None>
     <AppDesigner Include="Properties\" />
     <None Include="TestRunner_TemporaryKey.pfx" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Python\tpms_pytest_plugin.py">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Docs\Thoughts.txt" />

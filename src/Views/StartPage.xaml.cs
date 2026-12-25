@@ -258,7 +258,7 @@ namespace TestRunner.Views
         private void LoadTestsClick(object sender, RoutedEventArgs e)
         {
             OpenFileDialog d = new OpenFileDialog();
-            d.Filter = "CodedUI Dll|*.dll" + "|All Files|*.*";
+            d.Filter = "CodedUI Dll|*.dll" + "|Python Project|pytest.ini" + "|Python File|*.py" + "|All Files|*.*";
 
             if (d.ShowDialog() == true)
             {

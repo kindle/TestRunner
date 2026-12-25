@@ -8,6 +8,7 @@ using System.Linq;
 
 namespace TestRunner.Utilities
 {
+    using System.Diagnostics;
     using System.IO;
     using System.Text;
     using System.Text.RegularExpressions;
@@ -135,6 +136,35 @@ namespace TestRunner.Utilities
             }
 
             throw new DirectoryNotFoundException("MSTest.exe was not found");
+        }
+
+        /// <summary>
+        /// Find vstest.console.exe in the latest Visual Studio or Build Tools installation
+        /// </summary>
+        /// <returns>File path, or null when not installed</returns>
+        public static string FindVsTestPath()
+        {
+            string vsWherePath = Path.Combine(
+                System.Environment.GetFolderPath(System.Environment.SpecialFolder.ProgramFilesX86),
+                @"Microsoft Visual Studio\Installer\vswhere.exe");
+            if (!File.Exists(vsWherePath))
+            {
+                return null;
+            }
+
+            var psi = new ProcessStartInfo(vsWherePath,
+                @"-latest -products * -utf8 -find Common7\IDE\Extensions\TestPlatform\vstest.console.exe")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                StandardOutputEncoding = Encoding.UTF8
+            };
+            using (Process process = Process.Start(psi))
+            {
+                string path = process.StandardOutput.ReadToEnd().Trim();
+                return File.Exists(path) ? path : null;
+            }
         }
     }
 }

@@ -23,6 +23,17 @@ namespace TestRunner.Utilities
         internal static List<DiscoveredTestMember> Load(string assemblyPath)
         {
             assemblyPath = Path.GetFullPath(assemblyPath);
+            if (PythonTestProject.IsPythonProject(assemblyPath))
+            {
+                return PythonTestProject.Discover(assemblyPath);
+            }
+
+            NativeTestAssembly nativeTests = NativeTestAssembly.Open(assemblyPath);
+            if (nativeTests != null)
+            {
+                return nativeTests.Discover();
+            }
+
             AppDomain domain = AppDomain.CreateDomain("Test discovery " + Guid.NewGuid(), null,
                 new AppDomainSetup { ApplicationBase = Path.GetDirectoryName(assemblyPath) });
             try
@@ -40,7 +51,11 @@ namespace TestRunner.Utilities
         public List<DiscoveredTestMember> Discover(string assemblyPath)
         {
             var members = new List<DiscoveredTestMember>();
-            Assembly assembly = Assembly.LoadFrom(assemblyPath);
+            // Reflection-only loading ignores bitness, so a 64-bit process can read x86 tests and vice versa.
+            // Dependencies are not resolved automatically in this context.
+            string directory = Path.GetDirectoryName(assemblyPath);
+            AppDomain.CurrentDomain.ReflectionOnlyAssemblyResolve += (sender, e) => ResolveDependency(directory, e.Name);
+            Assembly assembly = Assembly.ReflectionOnlyLoadFrom(assemblyPath);
             foreach (Type type in assembly.GetTypes())
             {
                 foreach (MemberInfo member in type.GetMembers())
@@ -81,6 +96,20 @@ namespace TestRunner.Utilities
             }
 
             return members;
+        }
+
+        private static Assembly ResolveDependency(string directory, string assemblyName)
+        {
+            string path = Path.Combine(directory, new AssemblyName(assemblyName).Name);
+            foreach (string extension in new[] { ".dll", ".exe" })
+            {
+                if (File.Exists(path + extension))
+                {
+                    return Assembly.ReflectionOnlyLoadFrom(path + extension);
+                }
+            }
+
+            return Assembly.ReflectionOnlyLoad(AppDomain.CurrentDomain.ApplyPolicy(assemblyName));
         }
     }
 }

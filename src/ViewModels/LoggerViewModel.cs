@@ -9,12 +9,12 @@ namespace TestRunner.ViewModels
     using System.IO;
     using System.Text;
     using System.Windows.Media;
+    using System.Windows.Threading;
 
     using TestRunner.Models;
     using System.ComponentModel;
     using System.Windows.Data;
     using System;
-    using System.Reflection;
 
     /// <summary>
     /// Logger view model
@@ -23,6 +23,7 @@ namespace TestRunner.ViewModels
     {
         private static readonly object LogFileLock = new object();
         private static string logFile;
+        private static Dispatcher uiDispatcher;
 
         internal static bool LogToConsole { get; set; }
 
@@ -31,6 +32,7 @@ namespace TestRunner.ViewModels
         /// </summary>
         public LoggerViewModel()
         {
+            uiDispatcher = Dispatcher.CurrentDispatcher;
             LogsModel = new LogsModel();
             this.LogsModelICollectionView = CollectionViewSource.GetDefaultView(LogsModel);
         }
@@ -99,22 +101,28 @@ namespace TestRunner.ViewModels
                     }
                 }
 
-                LogsModel.Add(new Log
+                WriteToLogFile(timestamp, message);
+
+                // Any thread can log, but only the UI thread may change the list.
+                // Other threads wait for it, so they cannot log faster than the window shows.
+                Action addToList = () => LogsModel.Add(new Log
                 {
                     Message = message,
                     MessageColor = color
                 });
-
-                WriteToLogFile(timestamp, message);
-            }
-            // bug of VS
-            catch (TargetInvocationException ex)
-            {
-                Log(string.Format("Throw a targetInvocationException [LoggerViewModel]: {0}.", ex.Message), Colors.Red);
+                if (uiDispatcher.CheckAccess())
+                {
+                    addToList();
+                }
+                else
+                {
+                    uiDispatcher.Invoke(DispatcherPriority.DataBind, addToList);
+                }
             }
             catch (Exception ex)
             {
-                Log(string.Format("Throw an exception [LoggerViewModel]: {0}.", ex.Message), Colors.Red);
+                // Do not call Log here: a repeated failure would never end.
+                WriteToLogFile(DateTime.Now, "Failed to log a message: " + ex.Message);
             }
         }
 
